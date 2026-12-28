@@ -19,16 +19,20 @@ export interface AuthenticatedUser {
  * password reset. Never exposes `passwordHash` or internal token fields.
  */
 export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
-  if (!process.env.NEXTAUTH_SECRET) {
+  if (!process.env.NEXTAUTH_SECRET?.trim()) {
     return null;
   }
 
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id || session.user.sessionVersion < 0) {
+  if (
+    !session?.user?.id ||
+    typeof session.user.sessionVersion !== "number" ||
+    session.user.sessionVersion < 0
+  ) {
     return null;
   }
 
-  if (Date.parse(session.expires) <= Date.now()) {
+  if (session.expires && Date.parse(session.expires) <= Date.now()) {
     return null;
   }
 

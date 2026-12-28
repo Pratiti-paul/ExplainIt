@@ -19,7 +19,7 @@ export const SESSION_COOKIE_NAME = isProduction
   : "next-auth.session-token";
 
 export const authOptions: NextAuthOptions = {
-  secret: process.env.NEXTAUTH_SECRET,
+  secret: process.env.NEXTAUTH_SECRET?.trim() || undefined,
   session: {
     strategy: "jwt",
     maxAge: LONG_SESSION_MAX_AGE_SECONDS,
@@ -159,7 +159,11 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      if (!token.id || token.sessionVersion < 0) {
+      if (
+        !token.id ||
+        typeof token.sessionVersion !== "number" ||
+        token.sessionVersion < 0
+      ) {
         return {
           ...session,
           user: undefined as unknown as typeof session.user,
