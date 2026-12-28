@@ -24,8 +24,9 @@ import { QuestionSidebar } from "./question-sidebar";
 
 const FILTER_OPTIONS: readonly { value: QuestionFilter; label: string }[] = [
   { value: "all", label: "All Questions" },
+  { value: "answered", label: "Answered" },
   { value: "unanswered", label: "Unanswered" },
-  { value: "solved", label: "Solved" },
+  { value: "mine", label: "My Questions" },
 ] as const;
 
 export interface QuestionFeedProps {

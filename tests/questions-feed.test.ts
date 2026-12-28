@@ -13,8 +13,10 @@ import {
 
 describe("question feed query parsing and URL building", () => {
   it("parses filter, sort, and page parameters safely", () => {
+    assert.equal(parseQuestionFilter("answered"), "answered");
     assert.equal(parseQuestionFilter("unanswered"), "unanswered");
-    assert.equal(parseQuestionFilter("solved"), "solved");
+    assert.equal(parseQuestionFilter("mine"), "mine");
+    assert.equal(parseQuestionFilter("solved"), "all");
     assert.equal(parseQuestionFilter("invalid"), "all");
     assert.equal(parseQuestionFilter(undefined), "all");
 
@@ -35,8 +37,8 @@ describe("question feed query parsing and URL building", () => {
   it("builds clean canonical /questions URLs", () => {
     assert.equal(buildQuestionsUrl({}), "/questions");
     assert.equal(
-      buildQuestionsUrl({ query: "  React  ", filter: "solved", sort: "answers", page: 2 }),
-      "/questions?q=React&filter=solved&sort=answers&page=2",
+      buildQuestionsUrl({ query: "  React  ", filter: "answered", sort: "answers", page: 2 }),
+      "/questions?q=React&filter=answered&sort=answers&page=2",
     );
     assert.equal(
       buildQuestionsUrl({ query: "", filter: "all", sort: "newest", page: 1 }),
@@ -50,18 +52,28 @@ describe("PostgreSQL where/orderBy builders", () => {
     assert.equal(escapeLikePattern("lower_bound 100% \\x"), "lower\\_bound 100\\% \\\\x");
   });
 
-  it("builds Prisma where clauses for all, unanswered, solved, and search IDs", () => {
+  it("builds Prisma where clauses for all, answered, unanswered, mine, and search IDs", () => {
     assert.deepEqual(buildQuestionWhere({ filter: "all" }), {});
+    assert.deepEqual(buildQuestionWhere({ filter: "answered" }), {
+      answers: { some: {} },
+    });
     assert.deepEqual(buildQuestionWhere({ filter: "unanswered" }), {
       answers: { none: {} },
     });
-    assert.deepEqual(buildQuestionWhere({ filter: "solved" }), {
-      status: "SOLVED",
+    assert.deepEqual(
+      buildQuestionWhere({ filter: "mine", viewerUserId: "user-123" }),
+      { authorId: "user-123" },
+    );
+    assert.deepEqual(buildQuestionWhere({ filter: "mine" }), {
+      authorId: "__unauthenticated__",
     });
     assert.deepEqual(
-      buildQuestionWhere({ filter: "solved", matchingIds: ["q1", "q2"] }),
+      buildQuestionWhere({
+        filter: "answered",
+        matchingIds: ["q1", "q2"],
+      }),
       {
-        AND: [{ status: "SOLVED" }, { id: { in: ["q1", "q2"] } }],
+        AND: [{ answers: { some: {} } }, { id: { in: ["q1", "q2"] } }],
       },
     );
   });

@@ -106,7 +106,11 @@ export async function fetchQuestionFeed(
       }
     }
 
-    const where = buildQuestionWhere({ filter, matchingIds });
+    const where = buildQuestionWhere({
+      filter,
+      matchingIds,
+      viewerUserId: options.viewerUserId,
+    });
     const orderBy = buildQuestionOrderBy(sort);
 
     const [rows, totalCount] = await Promise.all([

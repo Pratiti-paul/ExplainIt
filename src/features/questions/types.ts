@@ -1,6 +1,6 @@
 export type QuestionStatus = "OPEN" | "SOLVED";
 
-export type QuestionFilter = "all" | "unanswered" | "solved";
+export type QuestionFilter = "all" | "answered" | "unanswered" | "mine";
 
 export type QuestionSort = "newest" | "votes" | "answers";
 

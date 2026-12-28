@@ -37,7 +37,7 @@ export interface QuestionDatabaseRow {
 }
 
 export function parseQuestionFilter(raw?: string): QuestionFilter {
-  if (raw === "unanswered" || raw === "solved") return raw;
+  if (raw === "answered" || raw === "unanswered" || raw === "mine") return raw;
   return "all";
 }
 
@@ -104,16 +104,21 @@ export function escapeLikePattern(value: string): string {
 export function buildQuestionWhere({
   filter = "all",
   matchingIds,
+  viewerUserId,
 }: {
   filter?: QuestionFilter;
   matchingIds?: string[];
+  viewerUserId?: string;
 }): Prisma.QuestionWhereInput {
   const conditions: Prisma.QuestionWhereInput[] = [];
 
-  if (filter === "unanswered") {
+  if (filter === "answered") {
+    conditions.push({ answers: { some: {} } });
+  } else if (filter === "unanswered") {
     conditions.push({ answers: { none: {} } });
-  } else if (filter === "solved") {
-    conditions.push({ status: "SOLVED" });
+  } else if (filter === "mine") {
+    // Always enforce server-authenticated viewerUserId; never accept client authorId.
+    conditions.push({ authorId: viewerUserId ?? "__unauthenticated__" });
   }
 
   if (matchingIds !== undefined) {
