@@ -102,7 +102,7 @@ export const APP_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
     label: "Settings",
     href: "/settings",
     icon: "settings",
-    available: false,
+    available: true,
   },
 ] as const;
 

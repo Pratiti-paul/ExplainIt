@@ -235,37 +235,25 @@ export function AppShell({ user, children }: AppShellProps) {
               {profileMenuOpen ? (
                 <div
                   id="topbar-profile-menu"
-                  className="absolute end-0 top-full mt-2 w-60 rounded-md border border-border bg-surface-elevated p-2 shadow-popover"
+                  className="absolute end-0 top-full mt-2 w-48 max-w-[calc(100dvw-2rem)] rounded-lg border border-border bg-surface-elevated p-1.5 shadow-popover"
                 >
                   <div className="border-b border-border-subtle px-3 py-2">
-                    <p className="truncate text-body-sm font-medium text-ink-heading">
-                      {user.name}
-                    </p>
-                    <p className="truncate font-mono text-caption text-secondary">
+                    <p className="truncate font-mono text-body-sm font-medium text-primary">
                       @{user.username}
-                    </p>
-                    <p className="mt-0.5 truncate text-caption text-ink-subtle">
-                      {user.email}
                     </p>
                   </div>
                   <div className="mt-1 flex flex-col gap-0.5">
                     <Link
-                      href="/dashboard"
+                      href="/settings"
                       onClick={() => setProfileMenuOpen(false)}
-                      className="rounded-sm px-3 py-2 text-body-sm text-ink-muted transition-colors hover:bg-surface-subtle hover:text-primary"
+                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-body-sm text-ink-muted transition-colors duration-[var(--duration-fast)] hover:bg-blush/55 hover:text-primary"
                     >
-                      Dashboard
+                      <NavGlyph name="settings" className="size-4 shrink-0" />
+                      <span>Settings</span>
                     </Link>
-                    <Link
-                      href="/"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="rounded-sm px-3 py-2 text-body-sm text-ink-muted transition-colors hover:bg-surface-subtle hover:text-primary"
-                    >
-                      Public Home
-                    </Link>
-                    <div className="my-1 border-t border-border-subtle" />
                     <SignOutButton
                       onSignedOut={() => setProfileMenuOpen(false)}
+                      className="text-ink-muted duration-[var(--duration-fast)] hover:bg-blush/55 hover:text-primary"
                     />
                   </div>
                 </div>
