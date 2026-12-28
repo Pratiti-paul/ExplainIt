@@ -24,12 +24,7 @@ export function filterAndSortQuestions(
 
     if (!normalizedQuery) return true;
 
-    const searchableText = [
-      question.title,
-      question.preview,
-      question.category,
-      ...question.tags,
-    ]
+    const searchableText = [question.content, ...question.tags]
       .join(" ")
       .toLowerCase();
 

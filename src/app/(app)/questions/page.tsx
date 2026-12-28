@@ -16,8 +16,14 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function QuestionsPage() {
+export default async function QuestionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   await requireAuthenticatedUser("/questions");
+  const params = await searchParams;
+  const initialQuery = typeof params.q === "string" ? params.q : "";
 
   return (
     <div className="flex flex-col gap-6">
@@ -45,6 +51,7 @@ export default async function QuestionsPage() {
         questions={SAMPLE_QUESTIONS}
         trendingTopics={TRENDING_TOPICS}
         popularTags={POPULAR_TAGS}
+        initialQuery={initialQuery}
       />
     </div>
   );

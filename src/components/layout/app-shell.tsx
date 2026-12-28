@@ -24,6 +24,10 @@ export interface AppShellProps {
   children: ReactNode;
 }
 
+function isNavItemActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 function SidebarContent({
   pathname,
   onNavigate,
@@ -52,7 +56,7 @@ function SidebarContent({
             icon={
               item.icon ? <NavGlyph name={item.icon} className="size-4" /> : undefined
             }
-            active={pathname === item.href}
+            active={isNavItemActive(pathname, item.href)}
             disabled={!item.available}
             badge={item.available ? undefined : "Soon"}
             onNavigate={onNavigate}
@@ -80,7 +84,9 @@ export function AppShell({ user, children }: AppShellProps) {
   const drawerRef = useRef<HTMLDialogElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
-  const activeItem = APP_SIDEBAR_ITEMS.find((item) => item.href === pathname);
+  const activeItem = APP_SIDEBAR_ITEMS.find((item) =>
+    isNavItemActive(pathname, item.href),
+  );
   const pageTitle = activeItem?.label ?? "Dashboard";
 
   function openDrawer() {

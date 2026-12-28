@@ -36,29 +36,22 @@ describe("filterAndSortQuestions", () => {
     assert.ok(solved.every((q) => q.status === "solved"));
   });
 
-  it("searches across title, preview, category, and tags case-insensitively", () => {
-    const byTitle = filterAndSortQuestions(SAMPLE_QUESTIONS, {
+  it("searches across question content and tags case-insensitively", () => {
+    const byContent = filterAndSortQuestions(SAMPLE_QUESTIONS, {
       query: "lower_bound",
       filter: "all",
       sort: "newest",
     });
-    assert.equal(byTitle.length, 1);
-    assert.equal(byTitle[0].id, "q-binary-search-bounds");
+    assert.equal(byContent.length, 1);
+    assert.equal(byContent[0].id, "q-binary-search-bounds");
 
-    const byPreview = filterAndSortQuestions(SAMPLE_QUESTIONS, {
+    const byContentPhrase = filterAndSortQuestions(SAMPLE_QUESTIONS, {
       query: "data leakage",
       filter: "all",
       sort: "newest",
     });
-    assert.equal(byPreview.length, 1);
-    assert.equal(byPreview[0].id, "q-python-bias-variance-cv");
-
-    const byCategory = filterAndSortQuestions(SAMPLE_QUESTIONS, {
-      query: "Mathematics",
-      filter: "all",
-      sort: "newest",
-    });
-    assert.equal(byCategory.length, 1);
+    assert.equal(byContentPhrase.length, 1);
+    assert.equal(byContentPhrase[0].id, "q-python-bias-variance-cv");
 
     const byTag = filterAndSortQuestions(SAMPLE_QUESTIONS, {
       query: "dbms",

@@ -29,14 +29,16 @@ export interface QuestionFeedProps {
   questions: readonly QuestionItem[];
   trendingTopics: readonly TrendingTopic[];
   popularTags: readonly string[];
+  initialQuery?: string;
 }
 
 export function QuestionFeed({
   questions,
   trendingTopics,
   popularTags,
+  initialQuery = "",
 }: QuestionFeedProps) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [filter, setFilter] = useState<QuestionFilter>("all");
   const [sort, setSort] = useState<QuestionSort>("newest");
 
@@ -46,6 +48,12 @@ export function QuestionFeed({
   );
 
   const hasActiveControls = query.trim().length > 0 || filter !== "all";
+
+  function toggleTagQuery(tag: string) {
+    setQuery((current) =>
+      current.trim().toLowerCase() === tag.toLowerCase() ? "" : tag,
+    );
+  }
 
   function clearAll() {
     setQuery("");
@@ -134,7 +142,10 @@ export function QuestionFeed({
 
       {/* Two-column layout: Feed left, Topics & Tags right */}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-        <section aria-label="Recent Questions" className="flex min-w-0 flex-col gap-4">
+        <section
+          aria-label="Recent Questions"
+          className="flex min-w-0 flex-col gap-4"
+        >
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-display text-display-md font-bold text-ink-heading">
               Recent Questions
@@ -151,7 +162,12 @@ export function QuestionFeed({
           {visibleQuestions.length > 0 ? (
             <div className="flex flex-col gap-4">
               {visibleQuestions.map((question) => (
-                <QuestionCard key={question.id} question={question} />
+                <QuestionCard
+                  key={question.id}
+                  question={question}
+                  activeQuery={query}
+                  onSelectTag={toggleTagQuery}
+                />
               ))}
             </div>
           ) : (

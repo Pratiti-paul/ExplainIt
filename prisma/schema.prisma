@@ -90,22 +90,19 @@ enum QuestionStatus {
 }
 
 model Question {
-  id          String         @id @default(cuid())
-  title       String
-  description String         @db.Text
-  category    String
-  tags        String[]       @default([])
-  authorId    String
-  status      QuestionStatus @default(OPEN)
-  viewCount   Int            @default(0)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id        String         @id @default(cuid())
+  content   String         @db.Text
+  tags      String[]       @default([])
+  authorId  String
+  status    QuestionStatus @default(OPEN)
+  viewCount Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
 
-  author      User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  answers     Answer[]
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  answers   Answer[]
 
   @@index([createdAt])
-  @@index([category])
   @@index([authorId])
   @@index([status, createdAt])
 }
