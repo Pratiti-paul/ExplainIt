@@ -1,0 +1,189 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Button, CloseIcon, SearchIcon } from "@/components/ui";
+import { cn } from "@/lib/cn";
+import type {
+  QuestionFilter,
+  QuestionItem,
+  QuestionSort,
+  TrendingTopic,
+} from "../types";
+import { filterAndSortQuestions } from "../utils";
+import { QuestionCard } from "./question-card";
+import { QuestionSidebar } from "./question-sidebar";
+
+const FILTER_OPTIONS: readonly { value: QuestionFilter; label: string }[] = [
+  { value: "all", label: "All Questions" },
+  { value: "unanswered", label: "Unanswered" },
+  { value: "solved", label: "Solved" },
+] as const;
+
+const SORT_OPTIONS: readonly { value: QuestionSort; label: string }[] = [
+  { value: "newest", label: "Newest" },
+  { value: "votes", label: "Most Votes" },
+  { value: "answers", label: "Most Answers" },
+] as const;
+
+export interface QuestionFeedProps {
+  questions: readonly QuestionItem[];
+  trendingTopics: readonly TrendingTopic[];
+  popularTags: readonly string[];
+}
+
+export function QuestionFeed({
+  questions,
+  trendingTopics,
+  popularTags,
+}: QuestionFeedProps) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<QuestionFilter>("all");
+  const [sort, setSort] = useState<QuestionSort>("newest");
+
+  const visibleQuestions = useMemo(
+    () => filterAndSortQuestions(questions, { query, filter, sort }),
+    [questions, query, filter, sort],
+  );
+
+  const hasActiveControls = query.trim().length > 0 || filter !== "all";
+
+  function clearAll() {
+    setQuery("");
+    setFilter("all");
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Wide search bar */}
+      <div className="relative flex w-full items-center">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-s-4 flex items-center text-ink-subtle"
+        >
+          <SearchIcon className="size-4" />
+        </span>
+        <input
+          type="search"
+          aria-label="Search questions"
+          placeholder="Search questions..."
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="min-h-12 w-full rounded-lg border border-border bg-surface-elevated py-2.5 ps-11 pe-11 text-body text-ink placeholder:text-ink-subtle/80 shadow-xs transition-colors duration-[var(--duration-fast)] hover:border-border-strong focus-visible:border-ring"
+        />
+        {query.length > 0 ? (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => setQuery("")}
+            className="absolute end-2.5 inline-flex size-8 items-center justify-center rounded-sm text-ink-subtle transition-colors hover:bg-surface-subtle hover:text-primary"
+          >
+            <CloseIcon className="size-4" />
+          </button>
+        ) : null}
+      </div>
+
+      {/* Filters & sort toolbar */}
+      <div className="flex flex-col gap-3 border-b border-border-subtle pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          role="group"
+          aria-label="Filter questions"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {FILTER_OPTIONS.map((option) => {
+            const isSelected = filter === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setFilter(option.value)}
+                className={cn(
+                  "min-h-9 rounded-pill border px-4 py-1.5 text-body-sm font-medium transition-colors duration-[var(--duration-fast)]",
+                  isSelected
+                    ? "border-primary bg-primary text-on-primary shadow-xs"
+                    : "border-border bg-surface-elevated text-ink-muted hover:border-border-strong hover:bg-blush/55 hover:text-primary",
+                )}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <label
+            htmlFor="question-sort-select"
+            className="whitespace-nowrap font-mono text-caption text-ink-subtle"
+          >
+            Sort by
+          </label>
+          <select
+            id="question-sort-select"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as QuestionSort)}
+            className="min-h-9 rounded-sm border border-border bg-surface-elevated px-3 py-1.5 text-body-sm text-ink transition-colors hover:border-border-strong focus-visible:border-ring"
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Two-column layout: Feed left, Topics & Tags right */}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+        <section aria-label="Recent Questions" className="flex min-w-0 flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-display-md font-bold text-ink-heading">
+              Recent Questions
+            </h2>
+            <p
+              aria-live="polite"
+              className="whitespace-nowrap font-mono text-caption text-ink-subtle"
+            >
+              {visibleQuestions.length}{" "}
+              {visibleQuestions.length === 1 ? "question" : "questions"}
+            </p>
+          </div>
+
+          {visibleQuestions.length > 0 ? (
+            <div className="flex flex-col gap-4">
+              {visibleQuestions.map((question) => (
+                <QuestionCard key={question.id} question={question} />
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center rounded-card border border-border bg-surface-subtle/60 px-6 py-12 text-center">
+              <p className="font-display text-display-sm font-bold text-ink-heading">
+                No matching questions found
+              </p>
+              <p className="mt-1.5 max-w-md text-body-sm text-ink-muted">
+                Try broadening your search keywords or switching back to all
+                questions.
+              </p>
+              {hasActiveControls ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={clearAll}
+                  className="mt-4"
+                >
+                  Clear filters
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </section>
+
+        <QuestionSidebar
+          topics={trendingTopics}
+          tags={popularTags}
+          activeQuery={query}
+          onSelectQuery={setQuery}
+        />
+      </div>
+    </div>
+  );
+}

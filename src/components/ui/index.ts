@@ -21,6 +21,7 @@ export { Input, type InputProps } from "./input";
 export {
   AlertCircleIcon,
   ArrowRightIcon,
+  ArrowUpIcon,
   BellIcon,
   CheckCircleIcon,
   ChevronDownIcon,
@@ -29,6 +30,8 @@ export {
   EyeOffIcon,
   LogOutIcon,
   MenuIcon,
+  MessageSquareIcon,
   NavGlyph,
+  PlusIcon,
   SearchIcon,
 } from "./icons";

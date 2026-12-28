@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SectionHeading } from "@/components/common";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { buttonVariants, PlusIcon } from "@/components/ui";
+import { QuestionFeed } from "@/features/questions/components";
+import {
+  POPULAR_TAGS,
+  SAMPLE_QUESTIONS,
+  TRENDING_TOPICS,
+} from "@/features/questions/data/sample-questions";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
@@ -10,28 +17,35 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function QuestionsPage() {
-  const user = await requireAuthenticatedUser("/questions");
+  await requireAuthenticatedUser("/questions");
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="border-b border-border-subtle pb-6">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <SectionHeading
           as="h1"
-          eyebrow={`Signed in as @${user.username}`}
           title="Ask & Answer"
-          description="Clear questions met with structured, peer-reviewed explanations."
+          description="Questions are the beginning of understanding."
         />
+
+        <Link
+          href="/questions/ask"
+          className={buttonVariants({
+            variant: "primary",
+            size: "md",
+            className: "w-full shrink-0 sm:w-auto",
+          })}
+        >
+          <PlusIcon className="size-4" />
+          Ask a Question
+        </Link>
       </div>
 
-      <Card variant="subtle" className="max-w-2xl">
-        <CardHeader>
-          <CardTitle>Question Feed</CardTitle>
-          <CardDescription>
-            This route is connected and protected. The question feed and
-            authoring workflows will be implemented in the next phase.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <QuestionFeed
+        questions={SAMPLE_QUESTIONS}
+        trendingTopics={TRENDING_TOPICS}
+        popularTags={POPULAR_TAGS}
+      />
     </div>
   );
 }
