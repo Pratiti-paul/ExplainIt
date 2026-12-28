@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SectionHeading } from "@/components/common";
 import {
+  ArrowRightIcon,
   Badge,
   buttonVariants,
   Card,
@@ -69,31 +70,63 @@ export default async function DashboardPage() {
         </h2>
 
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {CORE_MODULES.map((module) => (
-            <Card key={module.id} className="flex flex-col">
-              <CardHeader>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex size-9 items-center justify-center rounded-sm border border-border bg-blush/60 text-primary"
-                  >
-                    <NavGlyph name={module.icon} className="size-4" />
-                  </span>
-                  <Badge variant="default" className="font-mono">
-                    Planned
-                  </Badge>
-                </div>
-                <CardTitle>{module.title}</CardTitle>
-                <CardDescription>{module.summary}</CardDescription>
-              </CardHeader>
-              <CardContent className="mt-3">
-                <p className="text-caption text-ink-subtle">
-                  Route and interactive workflows will be added in a later
-                  phase.
-                </p>
-              </CardContent>
-            </Card>
-          ))}
+          {CORE_MODULES.map((module) => {
+            const cardBody = (
+              <>
+                <CardHeader>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex size-9 items-center justify-center rounded-sm border border-border bg-blush/60 text-primary"
+                    >
+                      <NavGlyph name={module.icon} className="size-4" />
+                    </span>
+                    <Badge
+                      variant={module.href ? "blush" : "default"}
+                      className="font-mono"
+                    >
+                      {module.href ? "Open" : "Planned"}
+                    </Badge>
+                  </div>
+                  <CardTitle>{module.title}</CardTitle>
+                  <CardDescription>{module.summary}</CardDescription>
+                </CardHeader>
+                <CardContent className="mt-3">
+                  {module.href ? (
+                    <span className="inline-flex items-center gap-1.5 text-caption font-medium text-primary">
+                      Open {module.title}
+                      <ArrowRightIcon className="size-3.5 transition-transform duration-[var(--duration-fast)] group-hover:translate-x-0.5" />
+                    </span>
+                  ) : (
+                    <p className="text-caption text-ink-subtle">
+                      Route and interactive workflows will be added in a later
+                      phase.
+                    </p>
+                  )}
+                </CardContent>
+              </>
+            );
+
+            if (module.href) {
+              return (
+                <Link
+                  key={module.id}
+                  href={module.href}
+                  className="group block rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <Card className="flex h-full flex-col transition-all duration-[var(--duration-normal)] ease-[var(--ease-editorial)] group-hover:border-border-strong group-hover:shadow-card-hover">
+                    {cardBody}
+                  </Card>
+                </Link>
+              );
+            }
+
+            return (
+              <Card key={module.id} className="flex flex-col">
+                {cardBody}
+              </Card>
+            );
+          })}
         </div>
       </section>
     </div>

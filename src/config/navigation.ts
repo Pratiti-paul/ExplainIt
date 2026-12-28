@@ -25,6 +25,7 @@ export interface CoreModuleItem {
   detail: string;
   icon: IconName;
   tag: string;
+  href?: string;
 }
 
 export interface WorkflowStepItem {
@@ -53,7 +54,7 @@ export const APP_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
     label: "Ask & Answer",
     href: "/questions",
     icon: "questions",
-    available: false,
+    available: true,
   },
   {
     id: "communities",
@@ -115,6 +116,7 @@ export const CORE_MODULES: readonly CoreModuleItem[] = [
       "Move beyond quick snippets with thoughtful write-ups that surface assumptions, trade-offs, and mental models.",
     icon: "questions",
     tag: "Q&A",
+    href: "/questions",
   },
   {
     id: "communities",
