@@ -4,10 +4,15 @@ import { SectionHeading } from "@/components/common";
 import { buttonVariants, PlusIcon } from "@/components/ui";
 import { QuestionFeed } from "@/features/questions/components";
 import {
-  POPULAR_TAGS,
-  SAMPLE_QUESTIONS,
-  TRENDING_TOPICS,
-} from "@/features/questions/data/sample-questions";
+  DISCOVERY_TAGS,
+  DISCOVERY_TOPICS,
+} from "@/features/questions/data/discovery";
+import {
+  parseQuestionFilter,
+  parseQuestionPage,
+  parseQuestionSort,
+} from "@/features/questions/feed-query";
+import { fetchQuestionFeed } from "@/features/questions/queries";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
@@ -19,11 +24,22 @@ export const dynamic = "force-dynamic";
 export default async function QuestionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    filter?: string;
+    sort?: string;
+    page?: string;
+  }>;
 }) {
   await requireAuthenticatedUser("/questions");
+
   const params = await searchParams;
-  const initialQuery = typeof params.q === "string" ? params.q : "";
+  const query = typeof params.q === "string" ? params.q.trim() : "";
+  const filter = parseQuestionFilter(params.filter);
+  const sort = parseQuestionSort(params.sort);
+  const page = parseQuestionPage(params.page);
+
+  const feed = await fetchQuestionFeed({ query, filter, sort, page });
 
   return (
     <div className="flex flex-col gap-6">
@@ -48,10 +64,16 @@ export default async function QuestionsPage({
       </div>
 
       <QuestionFeed
-        questions={SAMPLE_QUESTIONS}
-        trendingTopics={TRENDING_TOPICS}
-        popularTags={POPULAR_TAGS}
-        initialQuery={initialQuery}
+        questions={feed.status === "ok" ? feed.questions : []}
+        totalCount={feed.status === "ok" ? feed.totalCount : 0}
+        hasMore={feed.status === "ok" ? feed.hasMore : false}
+        page={feed.status === "ok" ? feed.page : page}
+        query={query}
+        filter={filter}
+        sort={sort}
+        loadError={feed.status === "error" ? feed.message : undefined}
+        trendingTopics={DISCOVERY_TOPICS}
+        popularTags={DISCOVERY_TAGS}
       />
     </div>
   );

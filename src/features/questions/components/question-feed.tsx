@@ -1,15 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Button, CloseIcon, SearchIcon } from "@/components/ui";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
+import {
+  AlertCircleIcon,
+  Button,
+  buttonVariants,
+  CloseIcon,
+  PlusIcon,
+  SearchIcon,
+} from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { buildQuestionsUrl } from "../feed-query";
 import type {
+  DiscoveryTopic,
   QuestionFilter,
   QuestionItem,
   QuestionSort,
-  TrendingTopic,
 } from "../types";
-import { filterAndSortQuestions } from "../utils";
 import { QuestionCard } from "./question-card";
 import { QuestionSidebar } from "./question-sidebar";
 
@@ -19,51 +28,84 @@ const FILTER_OPTIONS: readonly { value: QuestionFilter; label: string }[] = [
   { value: "solved", label: "Solved" },
 ] as const;
 
-const SORT_OPTIONS: readonly { value: QuestionSort; label: string }[] = [
-  { value: "newest", label: "Newest" },
-  { value: "votes", label: "Most Votes" },
-  { value: "answers", label: "Most Answers" },
-] as const;
-
 export interface QuestionFeedProps {
   questions: readonly QuestionItem[];
-  trendingTopics: readonly TrendingTopic[];
+  totalCount: number;
+  hasMore: boolean;
+  page: number;
+  query: string;
+  filter: QuestionFilter;
+  sort: QuestionSort;
+  loadError?: string;
+  trendingTopics: readonly DiscoveryTopic[];
   popularTags: readonly string[];
-  initialQuery?: string;
 }
 
 export function QuestionFeed({
   questions,
+  totalCount,
+  hasMore,
+  page,
+  query,
+  filter,
+  sort,
+  loadError,
   trendingTopics,
   popularTags,
-  initialQuery = "",
 }: QuestionFeedProps) {
-  const [query, setQuery] = useState(initialQuery);
-  const [filter, setFilter] = useState<QuestionFilter>("all");
-  const [sort, setSort] = useState<QuestionSort>("newest");
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [searchInput, setSearchInput] = useState(query);
 
-  const visibleQuestions = useMemo(
-    () => filterAndSortQuestions(questions, { query, filter, sort }),
-    [questions, query, filter, sort],
-  );
+  useEffect(() => {
+    setSearchInput(query);
+  }, [query]);
 
-  const hasActiveControls = query.trim().length > 0 || filter !== "all";
+  function navigateWith(next: {
+    query?: string;
+    filter?: QuestionFilter;
+    sort?: QuestionSort;
+    page?: number;
+  }) {
+    const url = buildQuestionsUrl({
+      query: next.query ?? query,
+      filter: next.filter ?? filter,
+      sort: next.sort ?? sort,
+      page: next.page ?? 1,
+    });
+    startTransition(() => {
+      router.push(url, { scroll: false });
+    });
+  }
+
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    navigateWith({ query: searchInput, page: 1 });
+  }
+
+  function handleClearSearch() {
+    setSearchInput("");
+    navigateWith({ query: "", page: 1 });
+  }
 
   function toggleTagQuery(tag: string) {
-    setQuery((current) =>
-      current.trim().toLowerCase() === tag.toLowerCase() ? "" : tag,
-    );
+    const isActive = query.trim().toLowerCase() === tag.toLowerCase();
+    const nextQuery = isActive ? "" : tag;
+    setSearchInput(nextQuery);
+    navigateWith({ query: nextQuery, page: 1 });
   }
 
   function clearAll() {
-    setQuery("");
-    setFilter("all");
+    setSearchInput("");
+    navigateWith({ query: "", filter: "all", sort: "newest", page: 1 });
   }
+
+  const hasActiveControls = query.trim().length > 0 || filter !== "all";
 
   return (
     <div className="flex flex-col gap-6">
       {/* Wide search bar */}
-      <div className="relative flex w-full items-center">
+      <form onSubmit={handleSearchSubmit} role="search" className="relative flex w-full items-center">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-s-4 flex items-center text-ink-subtle"
@@ -72,23 +114,24 @@ export function QuestionFeed({
         </span>
         <input
           type="search"
+          name="q"
           aria-label="Search questions"
           placeholder="Search questions..."
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
           className="min-h-12 w-full rounded-lg border border-border bg-surface-elevated py-2.5 ps-11 pe-11 text-body text-ink placeholder:text-ink-subtle/80 shadow-xs transition-colors duration-[var(--duration-fast)] hover:border-border-strong focus-visible:border-ring"
         />
-        {query.length > 0 ? (
+        {searchInput.length > 0 ? (
           <button
             type="button"
             aria-label="Clear search"
-            onClick={() => setQuery("")}
+            onClick={handleClearSearch}
             className="absolute end-2.5 inline-flex size-8 items-center justify-center rounded-sm text-ink-subtle transition-colors hover:bg-surface-subtle hover:text-primary"
           >
             <CloseIcon className="size-4" />
           </button>
         ) : null}
-      </div>
+      </form>
 
       {/* Filters & sort toolbar */}
       <div className="flex flex-col gap-3 border-b border-border-subtle pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -104,9 +147,9 @@ export function QuestionFeed({
                 key={option.value}
                 type="button"
                 aria-pressed={isSelected}
-                onClick={() => setFilter(option.value)}
+                onClick={() => navigateWith({ filter: option.value, page: 1 })}
                 className={cn(
-                  "min-h-9 rounded-pill border px-4 py-1.5 text-body-sm font-medium transition-colors duration-[var(--duration-fast)]",
+                  "min-h-9 cursor-pointer rounded-pill border px-4 py-1.5 text-body-sm font-medium transition-colors duration-[var(--duration-fast)]",
                   isSelected
                     ? "border-primary bg-primary text-on-primary shadow-xs"
                     : "border-border bg-surface-elevated text-ink-muted hover:border-border-strong hover:bg-blush/55 hover:text-primary",
@@ -128,14 +171,19 @@ export function QuestionFeed({
           <select
             id="question-sort-select"
             value={sort}
-            onChange={(event) => setSort(event.target.value as QuestionSort)}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === "newest" || value === "answers") {
+                navigateWith({ sort: value, page: 1 });
+              }
+            }}
             className="min-h-9 rounded-sm border border-border bg-surface-elevated px-3 py-1.5 text-body-sm text-ink transition-colors hover:border-border-strong focus-visible:border-ring"
           >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
+            <option value="newest">Newest</option>
+            <option value="answers">Most Answers</option>
+            <option value="votes" disabled>
+              Most Votes (Coming soon)
+            </option>
           </select>
         </div>
       </div>
@@ -144,33 +192,64 @@ export function QuestionFeed({
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <section
           aria-label="Recent Questions"
-          className="flex min-w-0 flex-col gap-4"
+          aria-busy={isPending}
+          className={cn(
+            "flex min-w-0 flex-col gap-4 transition-opacity duration-[var(--duration-fast)]",
+            isPending ? "opacity-70" : undefined,
+          )}
         >
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="font-display text-display-md font-bold text-ink-heading">
               Recent Questions
             </h2>
-            <p
-              aria-live="polite"
-              className="whitespace-nowrap font-mono text-caption text-ink-subtle"
-            >
-              {visibleQuestions.length}{" "}
-              {visibleQuestions.length === 1 ? "question" : "questions"}
-            </p>
+            {!loadError ? (
+              <p
+                aria-live="polite"
+                className="whitespace-nowrap font-mono text-caption text-ink-subtle"
+              >
+                {totalCount} {totalCount === 1 ? "question" : "questions"}
+              </p>
+            ) : null}
           </div>
 
-          {visibleQuestions.length > 0 ? (
-            <div className="flex flex-col gap-4">
-              {visibleQuestions.map((question) => (
-                <QuestionCard
-                  key={question.id}
-                  question={question}
-                  activeQuery={query}
-                  onSelectTag={toggleTagQuery}
-                />
-              ))}
+          {loadError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-card border border-error-border bg-error-soft px-5 py-4 text-body-sm text-error"
+            >
+              <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
+              <p className="leading-snug">{loadError}</p>
             </div>
-          ) : (
+          ) : questions.length > 0 ? (
+            <>
+              <div className="flex flex-col gap-4">
+                {questions.map((question) => (
+                  <QuestionCard
+                    key={question.id}
+                    question={question}
+                    activeQuery={query}
+                    onSelectTag={toggleTagQuery}
+                  />
+                ))}
+              </div>
+
+              {hasMore ? (
+                <div className="mt-2 flex flex-col items-center gap-2">
+                  <p className="font-mono text-caption text-ink-subtle">
+                    Showing {questions.length} of {totalCount} questions
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="md"
+                    disabled={isPending}
+                    onClick={() => navigateWith({ page: page + 1 })}
+                  >
+                    {isPending ? "Loading..." : "Load more questions"}
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ) : hasActiveControls ? (
             <div className="flex flex-col items-center justify-center rounded-card border border-border bg-surface-subtle/60 px-6 py-12 text-center">
               <p className="font-display text-display-sm font-bold text-ink-heading">
                 No matching questions found
@@ -179,16 +258,34 @@ export function QuestionFeed({
                 Try broadening your search keywords or switching back to all
                 questions.
               </p>
-              {hasActiveControls ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={clearAll}
-                  className="mt-4"
-                >
-                  Clear filters
-                </Button>
-              ) : null}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={clearAll}
+                className="mt-4"
+              >
+                Clear filters
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center rounded-card border border-border bg-surface-subtle/60 px-6 py-12 text-center">
+              <p className="font-display text-display-sm font-bold text-ink-heading">
+                No questions yet
+              </p>
+              <p className="mt-1.5 max-w-md text-body-sm text-ink-muted">
+                Be the first to start a discussion by asking a question.
+              </p>
+              <Link
+                href="/questions/ask"
+                className={buttonVariants({
+                  variant: "primary",
+                  size: "sm",
+                  className: "mt-4",
+                })}
+              >
+                <PlusIcon className="size-4" />
+                Ask a Question
+              </Link>
             </div>
           )}
         </section>
@@ -197,7 +294,7 @@ export function QuestionFeed({
           topics={trendingTopics}
           tags={popularTags}
           activeQuery={query}
-          onSelectQuery={setQuery}
+          onSelectQuery={toggleTagQuery}
         />
       </div>
     </div>

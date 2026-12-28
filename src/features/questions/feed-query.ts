@@ -1,0 +1,137 @@
+import type { Prisma } from "@prisma/client";
+import type {
+  QuestionFilter,
+  QuestionItem,
+  QuestionSort,
+  QuestionStatus,
+} from "./types";
+
+export const QUESTIONS_PAGE_SIZE = 10;
+export const QUESTIONS_MAX_LOADED = 100;
+
+export interface QuestionFeedQueryOptions {
+  query?: string;
+  filter?: QuestionFilter;
+  sort?: QuestionSort;
+  page?: number;
+}
+
+export interface QuestionDatabaseRow {
+  id: string;
+  content: string;
+  tags: string[];
+  status: QuestionStatus;
+  viewCount: number;
+  createdAt: Date;
+  author: {
+    username: string;
+  };
+  _count: {
+    answers: number;
+  };
+}
+
+export function parseQuestionFilter(raw?: string): QuestionFilter {
+  if (raw === "unanswered" || raw === "solved") return raw;
+  return "all";
+}
+
+export function parseQuestionSort(raw?: string): QuestionSort {
+  if (raw === "answers") return "answers";
+  return "newest";
+}
+
+export function parseQuestionPage(raw?: string): number {
+  const parsed = Number.parseInt(raw ?? "1", 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(parsed, Math.ceil(QUESTIONS_MAX_LOADED / QUESTIONS_PAGE_SIZE));
+}
+
+export function escapeLikePattern(value: string): string {
+  return value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+}
+
+export function buildQuestionWhere({
+  filter = "all",
+  matchingIds,
+}: {
+  filter?: QuestionFilter;
+  matchingIds?: string[];
+}): Prisma.QuestionWhereInput {
+  const conditions: Prisma.QuestionWhereInput[] = [];
+
+  if (filter === "unanswered") {
+    conditions.push({ answers: { none: {} } });
+  } else if (filter === "solved") {
+    conditions.push({ status: "SOLVED" });
+  }
+
+  if (matchingIds !== undefined) {
+    conditions.push({ id: { in: matchingIds } });
+  }
+
+  if (conditions.length === 0) return {};
+  if (conditions.length === 1) return conditions[0];
+  return { AND: conditions };
+}
+
+export function buildQuestionOrderBy(
+  sort: QuestionSort = "newest",
+): Prisma.QuestionOrderByWithRelationInput[] {
+  if (sort === "answers") {
+    return [
+      { answers: { _count: "desc" } },
+      { createdAt: "desc" },
+      { id: "desc" },
+    ];
+  }
+
+  return [{ createdAt: "desc" }, { id: "desc" }];
+}
+
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
+export function formatQuestionDate(date: Date): string {
+  return dateFormatter.format(date);
+}
+
+export function mapQuestionRecord(row: QuestionDatabaseRow): QuestionItem {
+  return {
+    id: row.id,
+    content: row.content,
+    tags: [...row.tags],
+    author: {
+      username: row.author.username,
+    },
+    status: row.status,
+    viewCount: row.viewCount,
+    answersCount: row._count.answers,
+    createdAtIso: row.createdAt.toISOString(),
+    postedAtLabel: formatQuestionDate(row.createdAt),
+  };
+}
+
+export function buildQuestionsUrl({
+  query = "",
+  filter = "all",
+  sort = "newest",
+  page = 1,
+}: {
+  query?: string;
+  filter?: QuestionFilter;
+  sort?: QuestionSort;
+  page?: number;
+}): string {
+  const params = new URLSearchParams();
+  const trimmed = query.trim();
+  if (trimmed.length > 0) params.set("q", trimmed);
+  if (filter !== "all") params.set("filter", filter);
+  if (sort !== "newest") params.set("sort", sort);
+  if (page > 1) params.set("page", String(page));
+
+  const qs = params.toString();
+  return qs.length > 0 ? `/questions?${qs}` : "/questions";
+}

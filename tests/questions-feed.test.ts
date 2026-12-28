@@ -1,83 +1,112 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { SAMPLE_QUESTIONS } from "../src/features/questions/data/sample-questions.ts";
-import { filterAndSortQuestions } from "../src/features/questions/utils.ts";
+import {
+  buildQuestionOrderBy,
+  buildQuestionsUrl,
+  buildQuestionWhere,
+  escapeLikePattern,
+  mapQuestionRecord,
+  parseQuestionFilter,
+  parseQuestionPage,
+  parseQuestionSort,
+} from "../src/features/questions/feed-query.ts";
 
-describe("filterAndSortQuestions", () => {
-  it("returns all sample questions sorted newest-first by default", () => {
-    const result = filterAndSortQuestions(SAMPLE_QUESTIONS, {
-      query: "",
-      filter: "all",
-      sort: "newest",
-    });
+describe("question feed query parsing and URL building", () => {
+  it("parses filter, sort, and page parameters safely", () => {
+    assert.equal(parseQuestionFilter("unanswered"), "unanswered");
+    assert.equal(parseQuestionFilter("solved"), "solved");
+    assert.equal(parseQuestionFilter("invalid"), "all");
+    assert.equal(parseQuestionFilter(undefined), "all");
 
-    assert.equal(result.length, SAMPLE_QUESTIONS.length);
-    for (let i = 1; i < result.length; i++) {
-      assert.ok(result[i - 1].postedAtTimestamp >= result[i].postedAtTimestamp);
-    }
+    assert.equal(parseQuestionSort("answers"), "answers");
+    assert.equal(parseQuestionSort("votes"), "newest");
+    assert.equal(parseQuestionSort("newest"), "newest");
+    assert.equal(parseQuestionSort(undefined), "newest");
+
+    assert.equal(parseQuestionPage("1"), 1);
+    assert.equal(parseQuestionPage("3"), 3);
+    assert.equal(parseQuestionPage("0"), 1);
+    assert.equal(parseQuestionPage("-5"), 1);
+    assert.equal(parseQuestionPage("999"), 10);
+    assert.equal(parseQuestionPage("abc"), 1);
   });
 
-  it("filters accurately by unanswered and solved status", () => {
-    const unanswered = filterAndSortQuestions(SAMPLE_QUESTIONS, {
-      query: "",
-      filter: "unanswered",
-      sort: "newest",
-    });
-    const solved = filterAndSortQuestions(SAMPLE_QUESTIONS, {
-      query: "",
-      filter: "solved",
-      sort: "newest",
-    });
+  it("builds clean canonical /questions URLs", () => {
+    assert.equal(buildQuestionsUrl({}), "/questions");
+    assert.equal(
+      buildQuestionsUrl({ query: "  React  ", filter: "solved", sort: "answers", page: 2 }),
+      "/questions?q=React&filter=solved&sort=answers&page=2",
+    );
+    assert.equal(
+      buildQuestionsUrl({ query: "", filter: "all", sort: "newest", page: 1 }),
+      "/questions",
+    );
+  });
+});
 
-    assert.ok(unanswered.length > 0);
-    assert.ok(solved.length > 0);
-    assert.equal(unanswered.length + solved.length, SAMPLE_QUESTIONS.length);
-    assert.ok(unanswered.every((q) => q.status === "unanswered"));
-    assert.ok(solved.every((q) => q.status === "solved"));
+describe("PostgreSQL where/orderBy builders", () => {
+  it("escapes LIKE wildcards safely", () => {
+    assert.equal(escapeLikePattern("lower_bound 100% \\x"), "lower\\_bound 100\\% \\\\x");
   });
 
-  it("searches across question content and tags case-insensitively", () => {
-    const byContent = filterAndSortQuestions(SAMPLE_QUESTIONS, {
-      query: "lower_bound",
-      filter: "all",
-      sort: "newest",
+  it("builds Prisma where clauses for all, unanswered, solved, and search IDs", () => {
+    assert.deepEqual(buildQuestionWhere({ filter: "all" }), {});
+    assert.deepEqual(buildQuestionWhere({ filter: "unanswered" }), {
+      answers: { none: {} },
     });
-    assert.equal(byContent.length, 1);
-    assert.equal(byContent[0].id, "q-binary-search-bounds");
-
-    const byContentPhrase = filterAndSortQuestions(SAMPLE_QUESTIONS, {
-      query: "data leakage",
-      filter: "all",
-      sort: "newest",
+    assert.deepEqual(buildQuestionWhere({ filter: "solved" }), {
+      status: "SOLVED",
     });
-    assert.equal(byContentPhrase.length, 1);
-    assert.equal(byContentPhrase[0].id, "q-python-bias-variance-cv");
-
-    const byTag = filterAndSortQuestions(SAMPLE_QUESTIONS, {
-      query: "dbms",
-      filter: "all",
-      sort: "newest",
-    });
-    assert.equal(byTag.length, 2);
+    assert.deepEqual(
+      buildQuestionWhere({ filter: "solved", matchingIds: ["q1", "q2"] }),
+      {
+        AND: [{ status: "SOLVED" }, { id: { in: ["q1", "q2"] } }],
+      },
+    );
   });
 
-  it("sorts by most votes and most answers", () => {
-    const byVotes = filterAndSortQuestions(SAMPLE_QUESTIONS, {
-      query: "",
-      filter: "all",
-      sort: "votes",
-    });
-    for (let i = 1; i < byVotes.length; i++) {
-      assert.ok(byVotes[i - 1].upvotes >= byVotes[i].upvotes);
-    }
+  it("builds orderBy clauses for newest and most answers", () => {
+    assert.deepEqual(buildQuestionOrderBy("newest"), [
+      { createdAt: "desc" },
+      { id: "desc" },
+    ]);
+    assert.deepEqual(buildQuestionOrderBy("answers"), [
+      { answers: { _count: "desc" } },
+      { createdAt: "desc" },
+      { id: "desc" },
+    ]);
+  });
+});
 
-    const byAnswers = filterAndSortQuestions(SAMPLE_QUESTIONS, {
-      query: "",
-      filter: "all",
-      sort: "answers",
-    });
-    for (let i = 1; i < byAnswers.length; i++) {
-      assert.ok(byAnswers[i - 1].answersCount >= byAnswers[i].answersCount);
-    }
+describe("mapQuestionRecord", () => {
+  it("maps only safe public question fields and never exposes private user info", () => {
+    const rawRow = {
+      id: "q-123",
+      content: "Explain recursion.",
+      tags: ["DSA", "CS"],
+      status: "OPEN" as const,
+      viewCount: 7,
+      createdAt: new Date("2026-12-29T01:00:00.000Z"),
+      author: {
+        username: "ada_lovelace",
+        email: "private@example.com",
+        passwordHash: "secret-hash",
+        name: "Ada Lovelace",
+      },
+      _count: { answers: 2 },
+    };
+
+    const mapped = mapQuestionRecord(rawRow);
+    assert.equal(mapped.id, "q-123");
+    assert.equal(mapped.content, "Explain recursion.");
+    assert.deepEqual(mapped.tags, ["DSA", "CS"]);
+    assert.deepEqual(mapped.author, { username: "ada_lovelace" });
+    assert.equal("email" in mapped.author, false);
+    assert.equal("passwordHash" in mapped.author, false);
+    assert.equal("name" in mapped.author, false);
+    assert.equal(mapped.answersCount, 2);
+    assert.equal(mapped.viewCount, 7);
+    assert.equal(mapped.status, "OPEN");
+    assert.equal(mapped.postedAtLabel, "Dec 29, 2026");
   });
 });

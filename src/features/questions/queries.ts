@@ -1,0 +1,133 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import {
+  buildQuestionOrderBy,
+  buildQuestionWhere,
+  escapeLikePattern,
+  mapQuestionRecord,
+  QUESTIONS_MAX_LOADED,
+  QUESTIONS_PAGE_SIZE,
+  type QuestionDatabaseRow,
+  type QuestionFeedQueryOptions,
+} from "./feed-query";
+import type { QuestionFeedResult } from "./types";
+
+export interface QuestionFeedDeps {
+  findMatchingIds: (normalizedQuery: string) => Promise<string[]>;
+  findQuestions: (args: {
+    where: Prisma.QuestionWhereInput;
+    orderBy: Prisma.QuestionOrderByWithRelationInput[];
+    take: number;
+  }) => Promise<QuestionDatabaseRow[]>;
+  countQuestions: (where: Prisma.QuestionWhereInput) => Promise<number>;
+}
+
+const defaultDeps: QuestionFeedDeps = {
+  findMatchingIds: async (normalizedQuery) => {
+    const pattern = `%${escapeLikePattern(normalizedQuery)}%`;
+    // Case-insensitive search across question content and PostgreSQL text[] tags.
+    // Tagged template parameters guarantee protection against SQL injection.
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id"
+      FROM "Question"
+      WHERE "content" ILIKE ${pattern} ESCAPE '\\'
+         OR EXISTS (
+           SELECT 1
+           FROM unnest("tags") AS tag
+           WHERE tag ILIKE ${pattern} ESCAPE '\\'
+         )
+    `;
+    return rows.map((row) => row.id);
+  },
+  findQuestions: async ({ where, orderBy, take }) =>
+    prisma.question.findMany({
+      where,
+      orderBy,
+      take,
+      select: {
+        id: true,
+        content: true,
+        tags: true,
+        status: true,
+        viewCount: true,
+        createdAt: true,
+        author: {
+          select: {
+            username: true,
+          },
+        },
+        _count: {
+          select: {
+            answers: true,
+          },
+        },
+      },
+    }),
+  countQuestions: async (where) => prisma.question.count({ where }),
+};
+
+export async function fetchQuestionFeed(
+  options: QuestionFeedQueryOptions = {},
+  deps: QuestionFeedDeps = defaultDeps,
+): Promise<QuestionFeedResult> {
+  const query = options.query?.trim() ?? "";
+  const filter = options.filter ?? "all";
+  const sort = options.sort ?? "newest";
+  const page = Math.max(1, options.page ?? 1);
+  const take = Math.min(page * QUESTIONS_PAGE_SIZE, QUESTIONS_MAX_LOADED);
+
+  try {
+    let matchingIds: string[] | undefined;
+    if (query.length > 0) {
+      matchingIds = await deps.findMatchingIds(query);
+      if (matchingIds.length === 0) {
+        return {
+          status: "ok",
+          questions: [],
+          totalCount: 0,
+          hasMore: false,
+          page,
+          pageSize: QUESTIONS_PAGE_SIZE,
+        };
+      }
+    }
+
+    const where = buildQuestionWhere({ filter, matchingIds });
+    const orderBy = buildQuestionOrderBy(sort);
+
+    const [rows, totalCount] = await Promise.all([
+      deps.findQuestions({ where, orderBy, take }),
+      deps.countQuestions(where),
+    ]);
+
+    return {
+      status: "ok",
+      questions: rows.map(mapQuestionRecord),
+      totalCount,
+      hasMore: rows.length < totalCount && take < QUESTIONS_MAX_LOADED,
+      page,
+      pageSize: QUESTIONS_PAGE_SIZE,
+    };
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const errorCode =
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      typeof error.code === "string"
+        ? error.code
+        : undefined;
+    const errorMessage =
+      error instanceof Error ? error.message : "unknown_error";
+    console.error("[questions-feed] Failed to load questions:", {
+      name: errorName,
+      code: errorCode,
+      message: errorMessage,
+    });
+
+    return {
+      status: "error",
+      message: "Unable to load questions right now. Please try again shortly.",
+    };
+  }
+}

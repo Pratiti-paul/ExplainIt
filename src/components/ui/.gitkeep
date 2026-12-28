@@ -1,0 +1,175 @@
+We are starting **Phase 4B.3 — Connect ExplainIt's Question Feed to Neon PostgreSQL**.
+
+The following are already implemented:
+- Question and Answer Prisma models.
+- Neon migrations `0001`, `0002`, and `0003`.
+- Simplified question creation with a single `content` field and optional tags.
+- Protected `/questions/ask` route.
+- Question detail page at `/questions/[id]`.
+- Question author display using `@username` and posting date.
+- Editorial Scholar Question Feed UI.
+
+Now replace the hardcoded sample question feed with real database records.
+
+IMPORTANT: Inspect the existing implementation before coding. Preserve the existing design and working question creation flow.
+
+## 1. Replace hardcoded sample questions
+
+Currently, the feed uses `sample-questions.ts`.
+
+Remove its use as the production data source.
+
+The `/questions` page must fetch actual Question records from Neon PostgreSQL using the existing Prisma singleton.
+
+Every authenticated user should see questions posted by all users, not just their own.
+
+Display:
+- Question content.
+- Author's `@username`.
+- Posting date.
+- Tags.
+- Question status (OPEN or SOLVED).
+- Answer count.
+- View count if already supported by the UI.
+
+Do not display avatar, initials, full name or email.
+
+Do not expose private user information.
+
+## 2. Database-backed question feed
+
+Fetch questions using Prisma.
+
+Requirements:
+- Newest questions first by default.
+- Include the author username.
+- Include the actual answer count using Prisma relation counts.
+- Fetch only the fields required by the UI.
+- Use efficient database queries.
+- Handle an empty database gracefully with a friendly empty state.
+- Handle database errors without crashing the entire page.
+
+Use pagination or a sensible limit with a load-more mechanism if appropriate. Avoid loading an unlimited number of questions.
+
+## 3. Search functionality
+
+Search real questions by:
+- Question content.
+- Tags.
+
+Requirements:
+- Case-insensitive text search where supported by PostgreSQL.
+- Searching for a tag should find questions containing that tag.
+- Search should work with the existing `?q=` URL query parameter.
+- Preserve the search term when refreshing the page.
+- Clearing the search should restore the complete feed.
+
+Do not search the hardcoded sample dataset.
+
+## 4. Filters
+
+Connect the existing filters to actual database status:
+
+- All Questions: all questions.
+- Unanswered: questions with zero answers.
+- Solved: questions with status `SOLVED`.
+
+These must reflect actual database records.
+
+## 5. Sorting
+
+Implement:
+
+- Newest: `createdAt` descending.
+- Most Answers: actual answer count descending.
+- Most Votes: do not invent vote data. Since voting is not implemented yet, either disable this option with a clear explanation or temporarily keep it unavailable until voting is implemented.
+
+Do not use fake vote counts.
+
+## 6. Tags and trending sections
+
+- Clicking a question tag should filter the feed by that tag.
+- Trending Topics and Popular Tags must not pretend to represent live database analytics if they are still static.
+- Keep them as clearly identified discovery suggestions for now, or derive them from actual question tags if practical.
+- Do not invent question counts or popularity metrics.
+
+## 7. Question detail integration
+
+Ensure every question card navigates to the correct `/questions/[id]` route.
+
+Ensure the detail page fetches the same real database question.
+
+A question created through `/questions/ask` must appear in the feed and open correctly.
+
+## 8. Security and performance
+
+- Keep `/questions` protected by existing authentication.
+- Never trust a user ID from query parameters for access decisions.
+- Do not expose email or password hashes.
+- Reuse the existing Prisma singleton.
+- Avoid unnecessary database queries.
+- Use server-side fetching where appropriate.
+- Keep TypeScript strict and avoid `any`.
+
+## 9. Testing
+
+Add or update tests for:
+
+1. Fetching questions from the database.
+2. Questions from multiple users appearing in one feed.
+3. Empty feed.
+4. Searching question content.
+5. Searching tags.
+6. Unanswered filter.
+7. Solved filter.
+8. Newest sorting.
+9. Most Answers sorting.
+10. Question card navigation.
+11. Author username and date rendering.
+12. No exposure of private user fields.
+13. Database error handling.
+
+Also perform a live Neon test:
+- Create a temporary user and several temporary questions.
+- Include questions from different authors.
+- Include tagged, unanswered and solved questions.
+- Verify they appear correctly in the feed.
+- Verify search, filters and sorting.
+- Delete only the temporary test records afterward.
+- Confirm existing user and question counts remain unchanged.
+
+## 10. Design restrictions
+
+Preserve the approved Question Feed layout:
+- Ask & Answer heading.
+- Existing subtitle.
+- Search bar.
+- Ask a Question button.
+- All Questions, Unanswered and Solved filters.
+- Question cards.
+- Trending Topics and Popular Tags sidebar.
+- Editorial Scholar styling.
+
+Do not redesign the page.
+
+Do not implement answer submission or voting in this phase.
+
+## 11. Verification
+
+Run:
+- `npm test`
+- `npm run lint`
+- `npm run typecheck`
+- `npm run build`
+- `npx prisma validate`
+
+Report:
+1. Files created/modified.
+2. Database query implementation.
+3. Search, filters and sorting behavior.
+4. Confirmation that sample data is no longer used in production.
+5. Live Neon test results.
+6. Test, lint, typecheck and build results.
+7. Any remaining limitations.
+
+Stop after completing this phase. Do not start answer submission.

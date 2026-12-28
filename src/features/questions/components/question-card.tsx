@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import {
-  ArrowUpIcon,
   Badge,
   CheckCircleIcon,
+  EyeIcon,
   MessageSquareIcon,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -21,21 +21,13 @@ export function QuestionCard({
   activeQuery = "",
   onSelectTag,
 }: QuestionCardProps) {
-  const isSolved = question.status === "solved";
+  const isSolved = question.status === "SOLVED";
   const normalizedActive = activeQuery.trim().toLowerCase();
 
   return (
     <article className="flex flex-col gap-4 rounded-card border border-border bg-surface-elevated p-5 shadow-xs transition-all duration-[var(--duration-normal)] ease-[var(--ease-editorial)] hover:border-border-strong hover:shadow-card-hover sm:flex-row sm:gap-5 sm:p-6">
-      {/* Compact vertical stats column on sm+ */}
+      {/* Compact answer/view stats column on sm+ */}
       <div className="hidden w-16 shrink-0 flex-col items-center gap-2.5 border-e border-border-subtle pe-4 text-center sm:flex">
-        <div className="flex flex-col items-center gap-0.5 text-primary">
-          <ArrowUpIcon className="size-3.5" aria-hidden="true" />
-          <span className="font-mono text-body-sm font-medium leading-none">
-            {question.upvotes}
-          </span>
-          <span className="sr-only">upvotes</span>
-        </div>
-
         <div
           className={
             isSolved
@@ -47,7 +39,19 @@ export function QuestionCard({
           <span className="font-mono text-body-sm font-medium leading-none">
             {question.answersCount}
           </span>
-          <span className="sr-only">answers</span>
+          <span className="sr-only">
+            {question.answersCount === 1 ? "answer" : "answers"}
+          </span>
+        </div>
+
+        <div className="flex flex-col items-center gap-0.5 text-ink-subtle">
+          <EyeIcon className="size-3.5" aria-hidden="true" />
+          <span className="font-mono text-caption leading-none">
+            {question.viewCount}
+          </span>
+          <span className="sr-only">
+            {question.viewCount === 1 ? "view" : "views"}
+          </span>
         </div>
       </div>
 
@@ -65,9 +69,12 @@ export function QuestionCard({
             <span aria-hidden="true" className="text-ink-subtle">
               &middot;
             </span>
-            <span className="whitespace-nowrap font-mono text-caption text-ink-subtle">
+            <time
+              dateTime={question.createdAtIso}
+              className="whitespace-nowrap font-mono text-caption text-ink-subtle"
+            >
               {question.postedAtLabel}
-            </span>
+            </time>
           </div>
 
           <Badge variant={isSolved ? "success" : "blush"}>
@@ -77,7 +84,7 @@ export function QuestionCard({
                 Solved
               </>
             ) : (
-              "Unanswered"
+              "Open"
             )}
           </Badge>
         </div>
@@ -86,7 +93,7 @@ export function QuestionCard({
           href={`/questions/${question.id}`}
           className="group block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <p className="line-clamp-4 whitespace-pre-line font-display text-[1.1875rem] font-bold leading-snug text-ink-heading transition-colors duration-[var(--duration-fast)] group-hover:text-secondary">
+          <p className="line-clamp-4 whitespace-pre-line break-words font-display text-[1.1875rem] font-bold leading-snug text-ink-heading transition-colors duration-[var(--duration-fast)] group-hover:text-secondary">
             {question.content}
           </p>
         </Link>
@@ -116,11 +123,7 @@ export function QuestionCard({
         ) : null}
 
         {/* Inline metrics on mobile */}
-        <div className="flex items-center gap-3 border-t border-border-subtle pt-3 font-mono text-caption text-ink-muted sm:hidden">
-          <span className="inline-flex items-center gap-1 text-primary">
-            <ArrowUpIcon className="size-3.5" aria-hidden="true" />
-            {question.upvotes}
-          </span>
+        <div className="flex items-center gap-4 border-t border-border-subtle pt-3 font-mono text-caption text-ink-muted sm:hidden">
           <span
             className={
               isSolved
@@ -129,7 +132,12 @@ export function QuestionCard({
             }
           >
             <MessageSquareIcon className="size-3.5" aria-hidden="true" />
-            {question.answersCount}
+            {question.answersCount}{" "}
+            {question.answersCount === 1 ? "answer" : "answers"}
+          </span>
+          <span className="inline-flex items-center gap-1 text-ink-subtle">
+            <EyeIcon className="size-3.5" aria-hidden="true" />
+            {question.viewCount} {question.viewCount === 1 ? "view" : "views"}
           </span>
         </div>
       </div>
