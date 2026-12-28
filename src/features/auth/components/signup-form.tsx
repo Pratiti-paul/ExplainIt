@@ -24,6 +24,7 @@ export function SignupForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setFormError(null);
     setFieldErrors({});
 
@@ -53,13 +54,20 @@ export function SignupForm() {
           setFieldErrors(result.fieldErrors);
         }
         setFormError(result.message);
+        setSubmitting(false);
         return;
       }
 
-      router.push("/login?registered=1");
+      // Clear sensitive form state and redirect explicitly to login (no auto sign-in).
+      setPassword("");
+      setConfirmPassword("");
+      setName("");
+      setUsername("");
+      setEmail("");
+      setAcceptTerms(false);
+      router.replace("/login?registered=1");
     } catch {
       setFormError("Unable to create your account right now. Please try again.");
-    } finally {
       setSubmitting(false);
     }
   }

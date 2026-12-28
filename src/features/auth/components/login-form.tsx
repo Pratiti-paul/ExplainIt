@@ -35,6 +35,7 @@ export function LoginForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setFormError(null);
     setFieldErrors({});
 
@@ -64,14 +65,15 @@ export function LoginForm({
         } else {
           setFormError("Invalid email address or password.");
         }
+        setSubmitting(false);
         return;
       }
 
-      router.push(safeDestination);
+      setPassword("");
+      router.replace(safeDestination);
       router.refresh();
     } catch {
-      setFormError("Unable to sign in right now. Please try again.");
-    } finally {
+      setFormError("Unable to log in right now. Please try again.");
       setSubmitting(false);
     }
   }
@@ -81,7 +83,7 @@ export function LoginForm({
       {registered ? (
         <FormBanner
           tone="success"
-          message="Your account has been created. Sign in below to enter your workspace."
+          message="Your account has been created successfully. Please sign in to continue."
         />
       ) : null}
 
@@ -145,7 +147,7 @@ export function LoginForm({
         disabled={submitting}
         className="mt-2 w-full"
       >
-        {submitting ? "Signing in..." : "Sign in"}
+        {submitting ? "Logging in..." : "Log In"}
       </Button>
     </form>
   );

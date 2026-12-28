@@ -191,7 +191,7 @@ export const FOOTER_NAV_COLUMNS = [
       { label: "Home", href: "/" },
       { label: "Explore Modules", href: "#modules" },
       { label: "How It Works", href: "#how-it-works" },
-      { label: "Dashboard Preview", href: "/dashboard" },
+      { label: "Dashboard", href: "/dashboard" },
     ],
   },
   {
