@@ -173,17 +173,15 @@ export function QuestionFeed({
             value={sort}
             onChange={(event) => {
               const value = event.target.value;
-              if (value === "newest" || value === "answers") {
+              if (value === "newest" || value === "votes" || value === "answers") {
                 navigateWith({ sort: value, page: 1 });
               }
             }}
             className="min-h-9 rounded-sm border border-border bg-surface-elevated px-3 py-1.5 text-body-sm text-ink transition-colors hover:border-border-strong focus-visible:border-ring"
           >
             <option value="newest">Newest</option>
+            <option value="votes">Most Votes</option>
             <option value="answers">Most Answers</option>
-            <option value="votes" disabled>
-              Most Votes (Coming soon)
-            </option>
           </select>
         </div>
       </div>

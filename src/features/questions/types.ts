@@ -2,7 +2,7 @@ export type QuestionStatus = "OPEN" | "SOLVED";
 
 export type QuestionFilter = "all" | "unanswered" | "solved";
 
-export type QuestionSort = "newest" | "answers";
+export type QuestionSort = "newest" | "votes" | "answers";
 
 export type AnswerSort = "newest" | "oldest";
 
@@ -15,6 +15,8 @@ export interface AnswerItem {
   content: string;
   author: QuestionAuthor;
   isAccepted: boolean;
+  votesCount: number;
+  hasUpvoted: boolean;
   createdAtIso: string;
   postedAtLabel: string;
 }
@@ -27,6 +29,8 @@ export interface QuestionItem {
   status: QuestionStatus;
   viewCount: number;
   answersCount: number;
+  votesCount: number;
+  hasUpvoted: boolean;
   createdAtIso: string;
   postedAtLabel: string;
 }

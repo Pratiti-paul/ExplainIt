@@ -9,6 +9,7 @@ import {
 import {
   AnswerForm,
   AnswersSection,
+  UpvoteButton,
 } from "@/features/questions/components";
 import { parseAnswerSort } from "@/features/questions/feed-query";
 import { fetchQuestionDetail } from "@/features/questions/queries";
@@ -53,7 +54,7 @@ export default async function QuestionDetailPage({
   const answerSort = parseAnswerSort(queryParams.answers);
 
   const user = await requireAuthenticatedUser(`/questions/${id}`);
-  const question = await fetchQuestionDetail(id, answerSort);
+  const question = await fetchQuestionDetail(id, answerSort, user.id);
 
   if (!question) {
     notFound();
@@ -119,19 +120,29 @@ export default async function QuestionDetailPage({
           {question.content}
         </p>
 
-        {question.tags.length > 0 ? (
-          <div className="flex flex-wrap gap-2 border-t border-border-subtle pt-4">
-            {question.tags.map((tag) => (
-              <Link
-                key={tag}
-                href={`/questions?q=${encodeURIComponent(tag)}`}
-                className="rounded-pill border border-border bg-surface-subtle px-3 py-1 font-mono text-caption text-ink-muted transition-colors duration-[var(--duration-fast)] hover:border-border-strong hover:bg-blush/55 hover:text-primary"
-              >
-                {tag}
-              </Link>
-            ))}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+          <UpvoteButton
+            targetType="question"
+            targetId={question.id}
+            initialVotesCount={question.votesCount}
+            initialHasUpvoted={question.hasUpvoted}
+            orientation="horizontal"
+          />
+
+          {question.tags.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {question.tags.map((tag) => (
+                <Link
+                  key={tag}
+                  href={`/questions?q=${encodeURIComponent(tag)}`}
+                  className="rounded-pill border border-border bg-surface-subtle px-3 py-1 font-mono text-caption text-ink-muted transition-colors duration-[var(--duration-fast)] hover:border-border-strong hover:bg-blush/55 hover:text-primary"
+                >
+                  {tag}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </article>
 
       {/* Answers Section */}

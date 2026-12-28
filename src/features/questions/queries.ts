@@ -21,6 +21,7 @@ export interface QuestionFeedDeps {
     where: Prisma.QuestionWhereInput;
     orderBy: Prisma.QuestionOrderByWithRelationInput[];
     take: number;
+    viewerUserId?: string;
   }) => Promise<QuestionDatabaseRow[]>;
   countQuestions: (where: Prisma.QuestionWhereInput) => Promise<number>;
 }
@@ -42,7 +43,7 @@ const defaultDeps: QuestionFeedDeps = {
     `;
     return rows.map((row) => row.id);
   },
-  findQuestions: async ({ where, orderBy, take }) =>
+  findQuestions: async ({ where, orderBy, take, viewerUserId }) =>
     prisma.question.findMany({
       where,
       orderBy,
@@ -62,8 +63,18 @@ const defaultDeps: QuestionFeedDeps = {
         _count: {
           select: {
             answers: true,
+            votes: true,
           },
         },
+        ...(viewerUserId
+          ? {
+              votes: {
+                where: { userId: viewerUserId },
+                select: { id: true },
+                take: 1,
+              },
+            }
+          : {}),
       },
     }),
   countQuestions: async (where) => prisma.question.count({ where }),
@@ -99,7 +110,12 @@ export async function fetchQuestionFeed(
     const orderBy = buildQuestionOrderBy(sort);
 
     const [rows, totalCount] = await Promise.all([
-      deps.findQuestions({ where, orderBy, take }),
+      deps.findQuestions({
+        where,
+        orderBy,
+        take,
+        viewerUserId: options.viewerUserId,
+      }),
       deps.countQuestions(where),
     ]);
 
@@ -146,12 +162,15 @@ export interface QuestionDetailRecord {
   createdAtIso: string;
   postedAtLabel: string;
   answersCount: number;
+  votesCount: number;
+  hasUpvoted: boolean;
   answers: AnswerItem[];
 }
 
 export async function fetchQuestionDetail(
   id: string,
   answerSort: AnswerSort = "newest",
+  viewerUserId?: string,
 ): Promise<QuestionDetailRecord | null> {
   const question = await prisma.question.findUnique({
     where: { id },
@@ -171,8 +190,18 @@ export async function fetchQuestionDetail(
       _count: {
         select: {
           answers: true,
+          votes: true,
         },
       },
+      ...(viewerUserId
+        ? {
+            votes: {
+              where: { userId: viewerUserId },
+              select: { id: true },
+              take: 1,
+            },
+          }
+        : {}),
       answers: {
         orderBy: buildAnswerOrderBy(answerSort),
         select: {
@@ -185,6 +214,20 @@ export async function fetchQuestionDetail(
               username: true,
             },
           },
+          _count: {
+            select: {
+              votes: true,
+            },
+          },
+          ...(viewerUserId
+            ? {
+                votes: {
+                  where: { userId: viewerUserId },
+                  select: { id: true },
+                  take: 1,
+                },
+              }
+            : {}),
         },
       },
     },
@@ -203,6 +246,8 @@ export async function fetchQuestionDetail(
     createdAtIso: question.createdAt.toISOString(),
     postedAtLabel: formatQuestionDate(question.createdAt),
     answersCount: question._count.answers,
+    votesCount: question._count.votes,
+    hasUpvoted: Boolean(question.votes && question.votes.length > 0),
     answers: question.answers.map(mapAnswerRecord),
   };
 }

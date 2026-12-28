@@ -3,6 +3,7 @@ import { cn } from "@/lib/cn";
 import type { AnswerItem, AnswerSort } from "../types";
 import { AnswerAcceptButton } from "./answer-accept-button";
 import { AnswerSortSelect } from "./answer-sort-select";
+import { UpvoteButton } from "./upvote-button";
 
 export interface AnswersSectionProps {
   questionId: string;
@@ -81,15 +82,22 @@ export function AnswersSection({
                 {answer.content}
               </p>
 
-              {isQuestionAuthor ? (
-                <div className="flex justify-start border-t border-border-subtle pt-3 sm:justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
+                <UpvoteButton
+                  targetType="answer"
+                  targetId={answer.id}
+                  initialVotesCount={answer.votesCount}
+                  initialHasUpvoted={answer.hasUpvoted}
+                  orientation="horizontal"
+                />
+                {isQuestionAuthor ? (
                   <AnswerAcceptButton
                     questionId={questionId}
                     answerId={answer.id}
                     isAccepted={answer.isAccepted}
                   />
-                </div>
-              ) : null}
+                ) : null}
+              </div>
             </article>
           ))}
         </div>

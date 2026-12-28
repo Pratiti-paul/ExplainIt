@@ -16,6 +16,7 @@ export interface QuestionFeedQueryOptions {
   filter?: QuestionFilter;
   sort?: QuestionSort;
   page?: number;
+  viewerUserId?: string;
 }
 
 export interface QuestionDatabaseRow {
@@ -30,7 +31,9 @@ export interface QuestionDatabaseRow {
   };
   _count: {
     answers: number;
+    votes: number;
   };
+  votes?: { id: string }[];
 }
 
 export function parseQuestionFilter(raw?: string): QuestionFilter {
@@ -39,7 +42,7 @@ export function parseQuestionFilter(raw?: string): QuestionFilter {
 }
 
 export function parseQuestionSort(raw?: string): QuestionSort {
-  if (raw === "answers") return "answers";
+  if (raw === "votes" || raw === "answers") return raw;
   return "newest";
 }
 
@@ -67,6 +70,10 @@ export interface AnswerDatabaseRow {
   author: {
     username: string;
   };
+  _count: {
+    votes: number;
+  };
+  votes?: { id: string }[];
 }
 
 export function mapAnswerRecord(row: AnswerDatabaseRow): AnswerItem {
@@ -77,6 +84,8 @@ export function mapAnswerRecord(row: AnswerDatabaseRow): AnswerItem {
     author: {
       username: row.author.username,
     },
+    votesCount: row._count.votes,
+    hasUpvoted: Boolean(row.votes && row.votes.length > 0),
     createdAtIso: row.createdAt.toISOString(),
     postedAtLabel: formatQuestionDate(row.createdAt),
   };
@@ -119,6 +128,14 @@ export function buildQuestionWhere({
 export function buildQuestionOrderBy(
   sort: QuestionSort = "newest",
 ): Prisma.QuestionOrderByWithRelationInput[] {
+  if (sort === "votes") {
+    return [
+      { votes: { _count: "desc" } },
+      { createdAt: "desc" },
+      { id: "desc" },
+    ];
+  }
+
   if (sort === "answers") {
     return [
       { answers: { _count: "desc" } },
@@ -150,6 +167,8 @@ export function mapQuestionRecord(row: QuestionDatabaseRow): QuestionItem {
     status: row.status,
     viewCount: row.viewCount,
     answersCount: row._count.answers,
+    votesCount: row._count.votes,
+    hasUpvoted: Boolean(row.votes && row.votes.length > 0),
     createdAtIso: row.createdAt.toISOString(),
     postedAtLabel: formatQuestionDate(row.createdAt),
   };

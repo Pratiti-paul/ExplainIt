@@ -18,3 +18,7 @@ export {
   QuestionSidebar,
   type QuestionSidebarProps,
 } from "./question-sidebar";
+export {
+  UpvoteButton,
+  type UpvoteButtonProps,
+} from "./upvote-button";

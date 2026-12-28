@@ -95,7 +95,12 @@ describe("answer sorting and mapping", () => {
         passwordHash: "secret-hash",
         name: "Scholar One",
       } as { username: string },
+      _count: { votes: 3 },
+      votes: [{ id: "av-1" }],
     });
+
+    assert.equal(mapped.votesCount, 3);
+    assert.equal(mapped.hasUpvoted, true);
 
     assert.equal(mapped.id, "a-1");
     assert.equal(mapped.isAccepted, true);

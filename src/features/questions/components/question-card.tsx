@@ -9,6 +9,7 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { QuestionItem } from "../types";
+import { UpvoteButton } from "./upvote-button";
 
 export interface QuestionCardProps {
   question: QuestionItem;
@@ -26,8 +27,17 @@ export function QuestionCard({
 
   return (
     <article className="flex flex-col gap-4 rounded-card border border-border bg-surface-elevated p-5 shadow-xs transition-all duration-[var(--duration-normal)] ease-[var(--ease-editorial)] hover:border-border-strong hover:shadow-card-hover sm:flex-row sm:gap-5 sm:p-6">
-      {/* Compact answer/view stats column on sm+ */}
+      {/* Compact vertical vote/answer/view column on sm+ */}
       <div className="hidden w-16 shrink-0 flex-col items-center gap-2.5 border-e border-border-subtle pe-4 text-center sm:flex">
+        <UpvoteButton
+          targetType="question"
+          targetId={question.id}
+          initialVotesCount={question.votesCount}
+          initialHasUpvoted={question.hasUpvoted}
+          orientation="vertical"
+          className="w-full"
+        />
+
         <div
           className={
             isSolved
@@ -36,7 +46,7 @@ export function QuestionCard({
           }
         >
           <MessageSquareIcon className="size-3.5" aria-hidden="true" />
-          <span className="font-mono text-body-sm font-medium leading-none">
+          <span className="font-mono text-caption font-medium leading-none">
             {question.answersCount}
           </span>
           <span className="sr-only">
@@ -46,7 +56,7 @@ export function QuestionCard({
 
         <div className="flex flex-col items-center gap-0.5 text-ink-subtle">
           <EyeIcon className="size-3.5" aria-hidden="true" />
-          <span className="font-mono text-caption leading-none">
+          <span className="font-mono text-[0.6875rem] leading-none">
             {question.viewCount}
           </span>
           <span className="sr-only">
@@ -123,7 +133,14 @@ export function QuestionCard({
         ) : null}
 
         {/* Inline metrics on mobile */}
-        <div className="flex items-center gap-4 border-t border-border-subtle pt-3 font-mono text-caption text-ink-muted sm:hidden">
+        <div className="flex flex-wrap items-center gap-3 border-t border-border-subtle pt-3 font-mono text-caption text-ink-muted sm:hidden">
+          <UpvoteButton
+            targetType="question"
+            targetId={question.id}
+            initialVotesCount={question.votesCount}
+            initialHasUpvoted={question.hasUpvoted}
+            orientation="horizontal"
+          />
           <span
             className={
               isSolved
@@ -132,12 +149,11 @@ export function QuestionCard({
             }
           >
             <MessageSquareIcon className="size-3.5" aria-hidden="true" />
-            {question.answersCount}{" "}
-            {question.answersCount === 1 ? "answer" : "answers"}
+            {question.answersCount}
           </span>
           <span className="inline-flex items-center gap-1 text-ink-subtle">
             <EyeIcon className="size-3.5" aria-hidden="true" />
-            {question.viewCount} {question.viewCount === 1 ? "view" : "views"}
+            {question.viewCount}
           </span>
         </div>
       </div>

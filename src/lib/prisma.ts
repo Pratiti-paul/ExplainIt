@@ -15,7 +15,13 @@ function getPrismaClient(): PrismaClient {
 
   // In development, reuse the cached singleton unless a schema migration
   // added new model delegates (e.g. `question`, `answer`) after startup.
-  if (existing && "question" in existing && "answer" in existing) {
+  if (
+    existing &&
+    "question" in existing &&
+    "answer" in existing &&
+    "questionVote" in existing &&
+    "answerVote" in existing
+  ) {
     return existing;
   }
 

@@ -72,3 +72,15 @@ export const toggleAcceptedAnswerSchema = z.object({
 export type ToggleAcceptedAnswerInput = z.infer<
   typeof toggleAcceptedAnswerSchema
 >;
+
+export const toggleQuestionVoteSchema = z.object({
+  questionId: z.string().trim().min(1, "Missing question identifier."),
+});
+
+export type ToggleQuestionVoteInput = z.infer<typeof toggleQuestionVoteSchema>;
+
+export const toggleAnswerVoteSchema = z.object({
+  answerId: z.string().trim().min(1, "Missing answer identifier."),
+});
+
+export type ToggleAnswerVoteInput = z.infer<typeof toggleAnswerVoteSchema>;

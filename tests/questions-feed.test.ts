@@ -19,8 +19,9 @@ describe("question feed query parsing and URL building", () => {
     assert.equal(parseQuestionFilter(undefined), "all");
 
     assert.equal(parseQuestionSort("answers"), "answers");
-    assert.equal(parseQuestionSort("votes"), "newest");
+    assert.equal(parseQuestionSort("votes"), "votes");
     assert.equal(parseQuestionSort("newest"), "newest");
+    assert.equal(parseQuestionSort("invalid"), "newest");
     assert.equal(parseQuestionSort(undefined), "newest");
 
     assert.equal(parseQuestionPage("1"), 1);
@@ -93,7 +94,8 @@ describe("mapQuestionRecord", () => {
         passwordHash: "secret-hash",
         name: "Ada Lovelace",
       },
-      _count: { answers: 2 },
+      _count: { answers: 2, votes: 5 },
+      votes: [{ id: "v-1" }],
     };
 
     const mapped = mapQuestionRecord(rawRow);
@@ -105,6 +107,8 @@ describe("mapQuestionRecord", () => {
     assert.equal("passwordHash" in mapped.author, false);
     assert.equal("name" in mapped.author, false);
     assert.equal(mapped.answersCount, 2);
+    assert.equal(mapped.votesCount, 5);
+    assert.equal(mapped.hasUpvoted, true);
     assert.equal(mapped.viewCount, 7);
     assert.equal(mapped.status, "OPEN");
     assert.equal(mapped.postedAtLabel, "Dec 29, 2026");

@@ -31,7 +31,7 @@ export default async function QuestionsPage({
     page?: string;
   }>;
 }) {
-  await requireAuthenticatedUser("/questions");
+  const user = await requireAuthenticatedUser("/questions");
 
   const params = await searchParams;
   const query = typeof params.q === "string" ? params.q.trim() : "";
@@ -39,7 +39,13 @@ export default async function QuestionsPage({
   const sort = parseQuestionSort(params.sort);
   const page = parseQuestionPage(params.page);
 
-  const feed = await fetchQuestionFeed({ query, filter, sort, page });
+  const feed = await fetchQuestionFeed({
+    query,
+    filter,
+    sort,
+    page,
+    viewerUserId: user.id,
+  });
 
   return (
     <div className="flex flex-col gap-6">

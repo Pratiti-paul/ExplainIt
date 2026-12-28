@@ -25,6 +25,8 @@ model User {
   passwordResetTokens PasswordResetToken[]
   questions           Question[]
   answers             Answer[]
+  questionVotes       QuestionVote[]
+  answerVotes         AnswerVote[]
 
   @@index([createdAt])
 }
@@ -101,6 +103,7 @@ model Question {
 
   author    User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
   answers   Answer[]
+  votes     QuestionVote[]
 
   @@index([createdAt])
   @@index([authorId])
@@ -108,18 +111,47 @@ model Question {
 }
 
 model Answer {
-  id         String   @id @default(cuid())
-  content    String   @db.Text
+  id         String       @id @default(cuid())
+  content    String       @db.Text
   questionId String
   authorId   String
-  isAccepted Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  isAccepted Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
 
-  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  author     User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  question   Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author     User         @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  votes      AnswerVote[]
 
   @@index([questionId])
   @@index([authorId])
   @@index([questionId, isAccepted])
+}
+
+model QuestionVote {
+  id         String   @id @default(cuid())
+  questionId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, userId])
+  @@index([questionId])
+  @@index([userId])
+}
+
+model AnswerVote {
+  id        String   @id @default(cuid())
+  answerId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  answer    Answer   @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([answerId, userId])
+  @@index([answerId])
+  @@index([userId])
 }
