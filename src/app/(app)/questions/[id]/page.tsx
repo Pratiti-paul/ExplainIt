@@ -3,35 +3,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   Badge,
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   CheckCircleIcon,
+  MessageSquareIcon,
 } from "@/components/ui";
+import {
+  AnswerForm,
+  AnswersSection,
+} from "@/features/questions/components";
+import { parseAnswerSort } from "@/features/questions/feed-query";
+import { fetchQuestionDetail } from "@/features/questions/queries";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
-
-async function loadQuestionById(id: string) {
-  return prisma.question.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      content: true,
-      tags: true,
-      status: true,
-      viewCount: true,
-      createdAt: true,
-      author: {
-        select: {
-          username: true,
-        },
-      },
-    },
-  });
-}
 
 function getMetadataTitle(content: string): string {
   const firstLine = content.split(/\r?\n/)[0]?.trim() || "Question";
@@ -57,26 +41,29 @@ export async function generateMetadata({
   }
 }
 
-export default async function QuestionDetailPlaceholderPage({
+export default async function QuestionDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ answers?: string }>;
 }) {
   const { id } = await params;
-  await requireAuthenticatedUser(`/questions/${id}`);
+  const queryParams = await searchParams;
+  const answerSort = parseAnswerSort(queryParams.answers);
 
-  const question = await loadQuestionById(id);
+  const user = await requireAuthenticatedUser(`/questions/${id}`);
+  const question = await fetchQuestionDetail(id, answerSort);
+
   if (!question) {
     notFound();
   }
 
   const isSolved = question.status === "SOLVED";
-  const formattedDate = new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-  }).format(question.createdAt);
+  const isQuestionAuthor = question.authorId === user.id;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
       <div>
         <Link
           href="/questions"
@@ -86,8 +73,9 @@ export default async function QuestionDetailPlaceholderPage({
         </Link>
       </div>
 
+      {/* Question Card */}
       <article className="flex flex-col gap-5 rounded-card border border-border bg-surface-elevated p-6 shadow-card sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -99,8 +87,19 @@ export default async function QuestionDetailPlaceholderPage({
             <span aria-hidden="true" className="text-ink-subtle">
               &middot;
             </span>
-            <span className="font-mono text-caption text-ink-subtle">
-              {formattedDate}
+            <time
+              dateTime={question.createdAtIso}
+              className="font-mono text-caption text-ink-subtle"
+            >
+              {question.postedAtLabel}
+            </time>
+            <span aria-hidden="true" className="text-ink-subtle">
+              &middot;
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-caption text-ink-muted">
+              <MessageSquareIcon className="size-3.5" aria-hidden="true" />
+              {question.answersCount}{" "}
+              {question.answersCount === 1 ? "answer" : "answers"}
             </span>
           </div>
 
@@ -135,15 +134,17 @@ export default async function QuestionDetailPlaceholderPage({
         ) : null}
       </article>
 
-      <Card variant="subtle" className="p-6">
-        <CardHeader>
-          <CardTitle>Answers are coming soon</CardTitle>
-          <CardDescription>
-            Your question has been saved. Answer submission, comments, and
-            accepted explanations will be added in the next phase.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      {/* Answers Section */}
+      <AnswersSection
+        questionId={question.id}
+        answers={question.answers}
+        answersCount={question.answersCount}
+        answerSort={answerSort}
+        isQuestionAuthor={isQuestionAuthor}
+      />
+
+      {/* Answer Submission Form (available to every authenticated user, including author) */}
+      <AnswerForm questionId={question.id} />
     </div>
   );
 }

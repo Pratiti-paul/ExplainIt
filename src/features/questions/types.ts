@@ -4,8 +4,19 @@ export type QuestionFilter = "all" | "unanswered" | "solved";
 
 export type QuestionSort = "newest" | "answers";
 
+export type AnswerSort = "newest" | "oldest";
+
 export interface QuestionAuthor {
   username: string;
+}
+
+export interface AnswerItem {
+  id: string;
+  content: string;
+  author: QuestionAuthor;
+  isAccepted: boolean;
+  createdAtIso: string;
+  postedAtLabel: string;
 }
 
 export interface QuestionItem {

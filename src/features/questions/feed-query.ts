@@ -1,5 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type {
+  AnswerItem,
+  AnswerSort,
   QuestionFilter,
   QuestionItem,
   QuestionSort,
@@ -39,6 +41,45 @@ export function parseQuestionFilter(raw?: string): QuestionFilter {
 export function parseQuestionSort(raw?: string): QuestionSort {
   if (raw === "answers") return "answers";
   return "newest";
+}
+
+export function parseAnswerSort(raw?: string): AnswerSort {
+  if (raw === "oldest") return "oldest";
+  return "newest";
+}
+
+export function buildAnswerOrderBy(
+  sort: AnswerSort = "newest",
+): Prisma.AnswerOrderByWithRelationInput[] {
+  const direction: Prisma.SortOrder = sort === "oldest" ? "asc" : "desc";
+  return [
+    { isAccepted: "desc" },
+    { createdAt: direction },
+    { id: direction },
+  ];
+}
+
+export interface AnswerDatabaseRow {
+  id: string;
+  content: string;
+  isAccepted: boolean;
+  createdAt: Date;
+  author: {
+    username: string;
+  };
+}
+
+export function mapAnswerRecord(row: AnswerDatabaseRow): AnswerItem {
+  return {
+    id: row.id,
+    content: row.content,
+    isAccepted: row.isAccepted,
+    author: {
+      username: row.author.username,
+    },
+    createdAtIso: row.createdAt.toISOString(),
+    postedAtLabel: formatQuestionDate(row.createdAt),
+  };
 }
 
 export function parseQuestionPage(raw?: string): number {

@@ -1,16 +1,19 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
+  buildAnswerOrderBy,
   buildQuestionOrderBy,
   buildQuestionWhere,
   escapeLikePattern,
+  formatQuestionDate,
+  mapAnswerRecord,
   mapQuestionRecord,
   QUESTIONS_MAX_LOADED,
   QUESTIONS_PAGE_SIZE,
   type QuestionDatabaseRow,
   type QuestionFeedQueryOptions,
 } from "./feed-query";
-import type { QuestionFeedResult } from "./types";
+import type { AnswerItem, AnswerSort, QuestionFeedResult } from "./types";
 
 export interface QuestionFeedDeps {
   findMatchingIds: (normalizedQuery: string) => Promise<string[]>;
@@ -130,4 +133,76 @@ export async function fetchQuestionFeed(
       message: "Unable to load questions right now. Please try again shortly.",
     };
   }
+}
+
+export interface QuestionDetailRecord {
+  id: string;
+  content: string;
+  tags: string[];
+  status: "OPEN" | "SOLVED";
+  viewCount: number;
+  authorId: string;
+  author: { username: string };
+  createdAtIso: string;
+  postedAtLabel: string;
+  answersCount: number;
+  answers: AnswerItem[];
+}
+
+export async function fetchQuestionDetail(
+  id: string,
+  answerSort: AnswerSort = "newest",
+): Promise<QuestionDetailRecord | null> {
+  const question = await prisma.question.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      content: true,
+      tags: true,
+      status: true,
+      viewCount: true,
+      authorId: true,
+      createdAt: true,
+      author: {
+        select: {
+          username: true,
+        },
+      },
+      _count: {
+        select: {
+          answers: true,
+        },
+      },
+      answers: {
+        orderBy: buildAnswerOrderBy(answerSort),
+        select: {
+          id: true,
+          content: true,
+          isAccepted: true,
+          createdAt: true,
+          author: {
+            select: {
+              username: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!question) return null;
+
+  return {
+    id: question.id,
+    content: question.content,
+    tags: [...question.tags],
+    status: question.status,
+    viewCount: question.viewCount,
+    authorId: question.authorId,
+    author: { username: question.author.username },
+    createdAtIso: question.createdAt.toISOString(),
+    postedAtLabel: formatQuestionDate(question.createdAt),
+    answersCount: question._count.answers,
+    answers: question.answers.map(mapAnswerRecord),
+  };
 }

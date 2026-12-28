@@ -55,3 +55,20 @@ export const createQuestionSchema = z.object({
 });
 
 export type CreateQuestionInput = z.infer<typeof createQuestionSchema>;
+
+export const createAnswerSchema = z.object({
+  questionId: z.string().trim().min(1, "Missing question identifier."),
+  content: z.string().trim().min(1, "Please write your answer."),
+});
+
+export type CreateAnswerInput = z.infer<typeof createAnswerSchema>;
+
+export const toggleAcceptedAnswerSchema = z.object({
+  questionId: z.string().trim().min(1, "Missing question identifier."),
+  answerId: z.string().trim().min(1, "Missing answer identifier."),
+  accept: z.boolean(),
+});
+
+export type ToggleAcceptedAnswerInput = z.infer<
+  typeof toggleAcceptedAnswerSchema
+>;
