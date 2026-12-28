@@ -1,20 +1,432 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   ExplainIt — Editorial Scholar Design System
+   Single source of truth for colors, typography, spacing, radii, shadows,
+   and prepared dark-mode token architecture.
+   ========================================================================== */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Light theme is active by default until full dark-mode UI is enabled. */
+  color-scheme: light;
+
+  /* ------------------------------------------------------------------------
+     1. Primitive Brand Palette
+     ------------------------------------------------------------------------ */
+  --brand-burgundy: #542437;
+  --brand-burgundy-deep: #3f1928;
+  --brand-burgundy-active: #341320;
+  --brand-rose-deep: #873d55;
+  --brand-rose-deep-hover: #703146;
+  --brand-rose: #c77d91;
+  --brand-blush: #f1d5dc;
+  --brand-blush-soft: #faf0f3;
+  --brand-warm-white: #fffaf8;
+  --brand-pure-white: #ffffff;
+
+  /* Raw Light Neutrals */
+  --palette-light-ink: #2a1a20;
+  --palette-light-ink-muted: #5a464e;
+  --palette-light-ink-subtle: #6d5660;
+  --palette-light-code-surface: #f6ecee;
+  --palette-light-border: #e7d3d9;
+  --palette-light-border-subtle: #f0e2e6;
+  --palette-light-scrollbar-thumb: #b48a97;
+
+  /* Raw Light Status (green reserved for success & verified states) */
+  --palette-light-success: #1e5e3e;
+  --palette-light-success-soft: #eaf5ee;
+  --palette-light-success-border: #b8dec7;
+  --palette-light-warning: #8a4e10;
+  --palette-light-warning-soft: #fbf2e6;
+  --palette-light-warning-border: #e6cba8;
+  --palette-light-error: #9e2a3b;
+  --palette-light-error-soft: #faeef0;
+  --palette-light-error-border: #e3bcc3;
+
+  /* Raw Dark Palette (prepared for future dark-mode interface) */
+  --palette-dark-surface: #181014;
+  --palette-dark-surface-elevated: #22161b;
+  --palette-dark-surface-subtle: #2a1c22;
+  --palette-dark-surface-blush: #3b242e;
+  --palette-dark-surface-code: #24181e;
+  --palette-dark-ink: #f6ecef;
+  --palette-dark-ink-muted: #ccb8bf;
+  --palette-dark-ink-subtle: #b098a1;
+  --palette-dark-primary: #e9a8b9;
+  --palette-dark-primary-hover: #f0bdc9;
+  --palette-dark-primary-active: #dfa0b0;
+  --palette-dark-on-primary: #23171c;
+  --palette-dark-secondary: #d4899e;
+  --palette-dark-secondary-hover: #e09eb0;
+  --palette-dark-tertiary: #a86479;
+  --palette-dark-border: #432d36;
+  --palette-dark-border-strong: #875869;
+  --palette-dark-border-subtle: #312028;
+  --palette-dark-success: #7ed3a3;
+  --palette-dark-success-soft: #152b20;
+  --palette-dark-success-border: #2a5940;
+  --palette-dark-warning: #e8b878;
+  --palette-dark-warning-soft: #2e2214;
+  --palette-dark-warning-border: #5c4324;
+  --palette-dark-error: #f095a2;
+  --palette-dark-error-soft: #31171c;
+  --palette-dark-error-border: #632c36;
+
+  /* ------------------------------------------------------------------------
+     2. Typography Helpers (weights, leading, tracking)
+     ------------------------------------------------------------------------ */
+  --font-weight-display: 700;
+  --font-weight-body: 400;
+  --font-weight-code: 400;
+
+  --leading-display: 1.08;
+  --leading-heading: 1.22;
+  --leading-body: 1.6;
+  --leading-ui: 1.4;
+  --leading-code: 1.6;
+
+  --tracking-display: -0.02em;
+  --tracking-heading: -0.012em;
+  --tracking-body: 0;
+  --tracking-caption: 0.02em;
+
+  /* ------------------------------------------------------------------------
+     3. Spacing & Layout Scale
+     ------------------------------------------------------------------------ */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  --space-page-x: clamp(1.25rem, 4vw, 3rem);
+  --space-section: clamp(2.5rem, 5vw, 4.5rem);
+  --space-card-pad: var(--space-6);
+  --container-reading: 65ch;
+  --container-page: 75rem;
+
+  /* ------------------------------------------------------------------------
+     4. Motion Tokens
+     ------------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ------------------------------------------------------------------------
+     5. Browser UI Tokens
+     ------------------------------------------------------------------------ */
+  --color-selection-bg: var(--brand-blush);
+  --color-selection-fg: var(--brand-burgundy);
+  --color-scrollbar-track: var(--brand-blush-soft);
+  --color-scrollbar-thumb: var(--palette-light-scrollbar-thumb);
+
+  /* Native control styling */
+  accent-color: var(--color-primary);
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ==========================================================================
+   Tailwind v4 Font Bridge (@theme inline for next/font variables)
+   ========================================================================== */
+
+@theme inline {
+  --font-display: var(--font-crimson-pro), "Crimson Pro", Georgia,
+    "Times New Roman", serif;
+  --font-sans: var(--font-recursive), "Recursive", ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-spline-sans-mono), "Spline Sans Mono", ui-monospace,
+    SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ==========================================================================
+   Tailwind v4 Semantic Design Tokens (@theme — single source of truth)
+   Emits CSS variables on :root AND generates matching Tailwind utilities
+   (e.g. bg-primary, bg-surface, bg-blush, text-display-xl, rounded-card,
+   shadow-card, text-success) without self-referential cycles.
+   ========================================================================== */
+
+@theme {
+  /* Brand & Accent Colors */
+  --color-primary: var(--brand-burgundy);
+  --color-primary-hover: var(--brand-burgundy-deep);
+  --color-primary-active: var(--brand-burgundy-active);
+  --color-on-primary: var(--brand-warm-white);
+
+  --color-secondary: var(--brand-rose-deep);
+  --color-secondary-hover: var(--brand-rose-deep-hover);
+  --color-on-secondary: var(--brand-warm-white);
+
+  --color-tertiary: var(--brand-rose);
+  --color-tertiary-soft: var(--brand-blush);
+  --color-blush: var(--brand-blush);
+
+  /* Surfaces */
+  --color-surface: var(--brand-warm-white);
+  --color-surface-elevated: var(--brand-pure-white);
+  --color-surface-subtle: var(--brand-blush-soft);
+  --color-surface-blush: var(--brand-blush);
+  --color-surface-code: var(--palette-light-code-surface);
+
+  /* Ink / Text */
+  --color-ink: var(--palette-light-ink);
+  --color-ink-heading: var(--brand-burgundy);
+  --color-ink-muted: var(--palette-light-ink-muted);
+  --color-ink-subtle: var(--palette-light-ink-subtle);
+
+  /* Borders & Focus */
+  --color-border: var(--palette-light-border);
+  --color-border-strong: var(--brand-rose);
+  --color-border-subtle: var(--palette-light-border-subtle);
+  --color-ring: var(--brand-rose-deep);
+
+  /* Semantic Status Colors (green reserved for success & verified states) */
+  --color-success: var(--palette-light-success);
+  --color-success-soft: var(--palette-light-success-soft);
+  --color-success-border: var(--palette-light-success-border);
+  --color-on-success: var(--brand-warm-white);
+
+  --color-warning: var(--palette-light-warning);
+  --color-warning-soft: var(--palette-light-warning-soft);
+  --color-warning-border: var(--palette-light-warning-border);
+
+  --color-error: var(--palette-light-error);
+  --color-error-soft: var(--palette-light-error-soft);
+  --color-error-border: var(--palette-light-error-border);
+
+  /* Fluid & Fixed Typography Scale (rem-based, max <= 2.5x min) */
+  --text-display-xl: clamp(2.5rem, 2rem + 2vw, 3.75rem);
+  --text-display-xl--line-height: var(--leading-display);
+  --text-display-xl--letter-spacing: var(--tracking-display);
+
+  --text-display-lg: clamp(2rem, 1.65rem + 1.4vw, 2.75rem);
+  --text-display-lg--line-height: var(--leading-display);
+  --text-display-lg--letter-spacing: var(--tracking-display);
+
+  --text-display-md: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
+  --text-display-md--line-height: var(--leading-heading);
+  --text-display-md--letter-spacing: var(--tracking-heading);
+
+  --text-display-sm: 1.25rem;
+  --text-display-sm--line-height: var(--leading-heading);
+  --text-display-sm--letter-spacing: var(--tracking-heading);
+
+  --text-body-lg: 1.125rem;
+  --text-body-lg--line-height: var(--leading-body);
+
+  --text-body: 1rem;
+  --text-body--line-height: var(--leading-body);
+
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: var(--leading-ui);
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: var(--leading-ui);
+  --text-caption--letter-spacing: var(--tracking-caption);
+
+  --text-code: 0.875rem;
+  --text-code--line-height: var(--leading-code);
+
+  /* Radii Tokens */
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-card: 1rem;
+  --radius-pill: 9999px;
+
+  /* Elevation & Shadow Tokens (restrained burgundy-tinted depth) */
+  --shadow-none: none;
+  --shadow-xs: 0 1px 2px rgb(84 36 55 / 0.04);
+  --shadow-sm:
+    0 1px 2px rgb(84 36 55 / 0.05),
+    0 2px 6px -1px rgb(84 36 55 / 0.05);
+  --shadow-card:
+    0 1px 2px rgb(84 36 55 / 0.04),
+    0 4px 16px -4px rgb(84 36 55 / 0.07);
+  --shadow-card-hover:
+    0 2px 4px rgb(84 36 55 / 0.05),
+    0 10px 24px -6px rgb(84 36 55 / 0.1);
+  --shadow-popover:
+    0 4px 12px -2px rgb(84 36 55 / 0.08),
+    0 16px 36px -8px rgb(84 36 55 / 0.12);
+  --shadow-focus: 0 0 0 3px rgb(135 61 85 / 0.28);
+}
+
+/* ==========================================================================
+   Prepared Dark-Mode Token Architecture (opt-in only; UI not enabled yet)
+   Activate later by applying `data-theme="dark"` or `.dark` on <html>,
+   or wiring @media (prefers-color-scheme: dark) when dark-mode UI ships.
+   ========================================================================== */
+
+[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+
+  --color-primary: var(--palette-dark-primary);
+  --color-primary-hover: var(--palette-dark-primary-hover);
+  --color-primary-active: var(--palette-dark-primary-active);
+  --color-on-primary: var(--palette-dark-on-primary);
+
+  --color-secondary: var(--palette-dark-secondary);
+  --color-secondary-hover: var(--palette-dark-secondary-hover);
+  --color-on-secondary: var(--palette-dark-on-primary);
+
+  --color-tertiary: var(--palette-dark-tertiary);
+  --color-tertiary-soft: var(--palette-dark-surface-blush);
+  --color-blush: var(--palette-dark-surface-blush);
+
+  --color-surface: var(--palette-dark-surface);
+  --color-surface-elevated: var(--palette-dark-surface-elevated);
+  --color-surface-subtle: var(--palette-dark-surface-subtle);
+  --color-surface-blush: var(--palette-dark-surface-blush);
+  --color-surface-code: var(--palette-dark-surface-code);
+
+  --color-ink: var(--palette-dark-ink);
+  --color-ink-heading: var(--palette-dark-ink);
+  --color-ink-muted: var(--palette-dark-ink-muted);
+  --color-ink-subtle: var(--palette-dark-ink-subtle);
+
+  --color-border: var(--palette-dark-border);
+  --color-border-strong: var(--palette-dark-border-strong);
+  --color-border-subtle: var(--palette-dark-border-subtle);
+  --color-ring: var(--palette-dark-primary);
+
+  --color-success: var(--palette-dark-success);
+  --color-success-soft: var(--palette-dark-success-soft);
+  --color-success-border: var(--palette-dark-success-border);
+  --color-on-success: var(--palette-dark-on-primary);
+
+  --color-warning: var(--palette-dark-warning);
+  --color-warning-soft: var(--palette-dark-warning-soft);
+  --color-warning-border: var(--palette-dark-warning-border);
+
+  --color-error: var(--palette-dark-error);
+  --color-error-soft: var(--palette-dark-error-soft);
+  --color-error-border: var(--palette-dark-error-border);
+
+  --color-selection-bg: var(--palette-dark-surface-blush);
+  --color-selection-fg: var(--palette-dark-ink);
+  --color-scrollbar-track: var(--palette-dark-surface-subtle);
+  --color-scrollbar-thumb: var(--palette-dark-border-strong);
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-sm:
+    0 1px 2px rgb(0 0 0 / 0.3),
+    0 2px 6px -1px rgb(0 0 0 / 0.24);
+  --shadow-card:
+    0 1px 2px rgb(0 0 0 / 0.28),
+    0 4px 16px -4px rgb(0 0 0 / 0.4);
+  --shadow-card-hover:
+    0 2px 6px rgb(0 0 0 / 0.32),
+    0 12px 28px -6px rgb(0 0 0 / 0.5);
+  --shadow-popover:
+    0 4px 14px -2px rgb(0 0 0 / 0.4),
+    0 18px 40px -8px rgb(0 0 0 / 0.55);
+  --shadow-focus: 0 0 0 3px rgb(233 168 185 / 0.38);
+
+  accent-color: var(--color-primary);
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+}
+
+/* Explicit light override for nested light subtrees or future toggle */
+[data-theme="light"],
+.light {
+  color-scheme: light;
+}
+
+/* ==========================================================================
+   Base Editorial Defaults (layered so Tailwind utilities always override)
+   ========================================================================== */
+
+@layer base {
+  html {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-weight: var(--font-weight-body);
+    line-height: var(--leading-body);
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-weight: var(--font-weight-body);
+    line-height: var(--leading-body);
+    text-align: start;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-ink-heading);
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-display);
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: var(--text-display-lg);
+    line-height: var(--leading-display);
+    letter-spacing: var(--tracking-display);
+  }
+
+  h2 {
+    font-size: var(--text-display-md);
+  }
+
+  h3 {
+    font-size: var(--text-display-sm);
+  }
+
+  p {
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    font-weight: var(--font-weight-code);
+    font-size: var(--text-code);
+    line-height: var(--leading-code);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-selection-bg);
+    color: var(--color-selection-fg);
   }
 }
 
-body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+/* Ensure borders and focus states remain distinct in High Contrast / Forced Colors */
+@media (forced-colors: active) {
+  :root {
+    --color-border: CanvasText;
+    --color-border-strong: Highlight;
+    --color-ring: Highlight;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }

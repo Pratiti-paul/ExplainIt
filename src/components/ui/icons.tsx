@@ -1,0 +1,166 @@
+import type { SVGProps } from "react";
+import type { IconName } from "@/config/navigation";
+
+type IconProps = SVGProps<SVGSVGElement>;
+
+function baseProps(props: IconProps): SVGProps<SVGSVGElement> {
+  return {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.75,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": true,
+    ...props,
+  };
+}
+
+export function MenuIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <line x1="4" y1="6" x2="20" y2="6" />
+      <line x1="4" y1="12" x2="20" y2="12" />
+      <line x1="4" y1="18" x2="20" y2="18" />
+    </svg>
+  );
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <line x1="6" y1="6" x2="18" y2="18" />
+      <line x1="18" y1="6" x2="6" y2="18" />
+    </svg>
+  );
+}
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <circle cx="11" cy="11" r="7" />
+      <line x1="16.5" y1="16.5" x2="21" y2="21" />
+    </svg>
+  );
+}
+
+export function BellIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  );
+}
+
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <line x1="5" y1="12" x2="19" y2="12" />
+      <polyline points="12 5 19 12 12 19" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+export function CheckCircleIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="8.5 12.5 11 15 16 9.5" />
+    </svg>
+  );
+}
+
+export function NavGlyph({
+  name,
+  ...props
+}: { name: IconName } & IconProps) {
+  switch (name) {
+    case "dashboard":
+      return (
+        <svg {...baseProps(props)}>
+          <rect x="3" y="3" width="7" height="9" rx="1.5" />
+          <rect x="14" y="3" width="7" height="5" rx="1.5" />
+          <rect x="14" y="12" width="7" height="9" rx="1.5" />
+          <rect x="3" y="16" width="7" height="5" rx="1.5" />
+        </svg>
+      );
+    case "questions":
+      return (
+        <svg {...baseProps(props)}>
+          <path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z" />
+          <path d="M10.5 9.5a2 2 0 1 1 2.7 1.87c-.7.28-1.2.8-1.2 1.63" />
+          <circle cx="12" cy="16" r="0.5" fill="currentColor" />
+        </svg>
+      );
+    case "communities":
+      return (
+        <svg {...baseProps(props)}>
+          <circle cx="9" cy="8" r="3" />
+          <path d="M3 19a6 6 0 0 1 12 0" />
+          <circle cx="17" cy="9" r="2.5" />
+          <path d="M16 19a4.5 4.5 0 0 1 5-4.47" />
+        </svg>
+      );
+    case "ai-help":
+      return (
+        <svg {...baseProps(props)}>
+          <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" />
+          <path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16Z" />
+        </svg>
+      );
+    case "debug":
+      return (
+        <svg {...baseProps(props)}>
+          <polyline points="8 9 4 12 8 15" />
+          <polyline points="16 9 20 12 16 15" />
+          <line x1="13.5" y1="6" x2="10.5" y2="18" />
+        </svg>
+      );
+    case "thinktank":
+      return (
+        <svg {...baseProps(props)}>
+          <path d="M9 18h6" />
+          <path d="M10 21h4" />
+          <path d="M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.2 1.4 1.3 2.4h5c.1-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3Z" />
+        </svg>
+      );
+    case "recognition":
+      return (
+        <svg {...baseProps(props)}>
+          <circle cx="12" cy="9" r="5" />
+          <path d="M8.5 13.5L7 21l5-2.5L17 21l-1.5-7.5" />
+        </svg>
+      );
+    case "leaderboard":
+      return (
+        <svg {...baseProps(props)}>
+          <rect x="3" y="12" width="5" height="8" rx="1" />
+          <rect x="9.5" y="6" width="5" height="14" rx="1" />
+          <rect x="16" y="10" width="5" height="10" rx="1" />
+        </svg>
+      );
+    case "profile":
+      return (
+        <svg {...baseProps(props)}>
+          <circle cx="12" cy="8" r="3.5" />
+          <path d="M5 20a7 7 0 0 1 14 0" />
+        </svg>
+      );
+    case "settings":
+      return (
+        <svg {...baseProps(props)}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+        </svg>
+      );
+  }
+}
