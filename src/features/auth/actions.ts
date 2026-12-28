@@ -1,0 +1,391 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { headers } from "next/headers";
+import { authEmailService, isSmtpConfigured } from "@/lib/auth/email";
+import { hashPassword } from "@/lib/auth/password";
+import { checkRateLimit, extractClientIp } from "@/lib/auth/rate-limit";
+import {
+  generatePasswordResetToken,
+  hashToken,
+  isTokenExpired,
+  PASSWORD_RESET_TOKEN_TTL_MS,
+} from "@/lib/auth/tokens";
+import {
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  signupSchema,
+} from "@/lib/auth/validation";
+import { prisma } from "@/lib/prisma";
+
+export type FieldErrors = Record<string, string[] | undefined>;
+
+export interface ActionResult {
+  success: boolean;
+  message: string;
+  fieldErrors?: FieldErrors;
+  status?: "email_unavailable";
+}
+
+const REGISTER_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+const REGISTER_MAX_PER_IP = 10;
+
+const RESET_REQUEST_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const RESET_REQUEST_MAX_PER_IP = 10;
+const RESET_REQUEST_MAX_PER_EMAIL = 3;
+
+const RESET_SUBMIT_WINDOW_MS = 15 * 60 * 1000;
+const RESET_SUBMIT_MAX_PER_IP = 10;
+
+function getAppBaseUrl(): string {
+  const configured =
+    process.env.NEXTAUTH_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    "http://localhost:3000";
+  return configured.replace(/\/+$/, "");
+}
+
+export async function registerUserAction(input: unknown): Promise<ActionResult> {
+  const requestHeaders = await headers();
+  const clientIp = extractClientIp(requestHeaders);
+
+  const ipLimit = checkRateLimit({
+    key: `register:ip:${clientIp}`,
+    limit: REGISTER_MAX_PER_IP,
+    windowMs: REGISTER_WINDOW_MS,
+  });
+
+  if (!ipLimit.allowed) {
+    return {
+      success: false,
+      message: "Too many registration attempts. Please try again later.",
+    };
+  }
+
+  const parsed = signupSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Please review the highlighted fields and try again.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const { name, username, email, password } = parsed.data;
+
+  try {
+    const existing = await prisma.user.findFirst({
+      where: {
+        OR: [{ email }, { username }],
+      },
+      select: { email: true, username: true },
+    });
+
+    if (existing) {
+      const fieldErrors: FieldErrors = {};
+      if (existing.email === email) {
+        fieldErrors.email = ["An account with this email already exists."];
+      }
+      if (existing.username === username) {
+        fieldErrors.username = ["This username is already taken."];
+      }
+      return {
+        success: false,
+        message: "An account with those details already exists.",
+        fieldErrors,
+      };
+    }
+
+    const passwordHash = await hashPassword(password);
+
+    await prisma.user.create({
+      data: {
+        name,
+        username,
+        email,
+        passwordHash,
+      },
+      select: { id: true },
+    });
+
+    return {
+      success: true,
+      message: "Account created successfully. You can now sign in.",
+    };
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      const target = Array.isArray(error.meta?.target)
+        ? error.meta.target.map(String)
+        : [];
+      const fieldErrors: FieldErrors = {};
+      if (target.includes("email")) {
+        fieldErrors.email = ["An account with this email already exists."];
+      }
+      if (target.includes("username")) {
+        fieldErrors.username = ["This username is already taken."];
+      }
+      return {
+        success: false,
+        message: "An account with those details already exists.",
+        fieldErrors,
+      };
+    }
+
+    console.error(
+      "[auth-register] Registration failed:",
+      error instanceof Error ? error.message : "unknown_error",
+    );
+    return {
+      success: false,
+      message:
+        "Unable to create your account right now. Please verify database configuration and try again.",
+    };
+  }
+}
+
+export async function requestPasswordResetAction(
+  input: unknown,
+): Promise<ActionResult> {
+  const genericSuccessMessage =
+    "If an account matches that email address, a password reset link has been prepared.";
+
+  const requestHeaders = await headers();
+  const clientIp = extractClientIp(requestHeaders);
+
+  const ipLimit = checkRateLimit({
+    key: `forgot:ip:${clientIp}`,
+    limit: RESET_REQUEST_MAX_PER_IP,
+    windowMs: RESET_REQUEST_WINDOW_MS,
+  });
+
+  if (!ipLimit.allowed) {
+    return {
+      success: false,
+      message: "Too many reset requests. Please try again in a few minutes.",
+    };
+  }
+
+  const parsed = forgotPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Please enter a valid email address.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const { email } = parsed.data;
+
+  const emailLimit = checkRateLimit({
+    key: `forgot:email:${email}`,
+    limit: RESET_REQUEST_MAX_PER_EMAIL,
+    windowMs: RESET_REQUEST_WINDOW_MS,
+  });
+
+  if (!emailLimit.allowed) {
+    // Still return generic response so callers cannot probe account activity.
+    return {
+      success: true,
+      message: genericSuccessMessage,
+    };
+  }
+
+  if (!isSmtpConfigured()) {
+    // Check SMTP configuration before looking up users so callers never
+    // learn whether an email is registered when delivery is unavailable.
+    return {
+      success: true,
+      status: "email_unavailable",
+      message:
+        "Password reset email delivery is not configured on this environment yet. Please try again after SMTP credentials are set up.",
+    };
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, name: true, email: true },
+    });
+
+    if (!user) {
+      return {
+        success: true,
+        message: genericSuccessMessage,
+      };
+    }
+
+    const { rawToken, tokenHash, expiresAt } = generatePasswordResetToken(
+      PASSWORD_RESET_TOKEN_TTL_MS,
+    );
+
+    // Replace any existing unused reset tokens for this user atomically.
+    await prisma.$transaction([
+      prisma.passwordResetToken.deleteMany({
+        where: { userId: user.id },
+      }),
+      prisma.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt,
+        },
+      }),
+    ]);
+
+    const resetUrl = `${getAppBaseUrl()}/reset-password?token=${encodeURIComponent(rawToken)}`;
+    await authEmailService.sendPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      resetUrl,
+      expiresInMinutes: Math.round(PASSWORD_RESET_TOKEN_TTL_MS / 60_000),
+    });
+
+    return {
+      success: true,
+      message: genericSuccessMessage,
+    };
+  } catch (error) {
+    console.error(
+      "[auth-forgot] Password reset request failed:",
+      error instanceof Error ? error.message : "unknown_error",
+    );
+    return {
+      success: false,
+      message: "Unable to process your request right now. Please try again later.",
+    };
+  }
+}
+
+export async function validateResetTokenStatus(
+  rawToken: string | null | undefined,
+): Promise<"valid" | "missing" | "invalid_or_expired" | "unavailable"> {
+  if (!rawToken || rawToken.trim().length < 20) {
+    return "missing";
+  }
+
+  try {
+    const tokenHash = hashToken(rawToken.trim());
+    const record = await prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+      select: { expiresAt: true, usedAt: true },
+    });
+
+    if (!record || record.usedAt !== null || isTokenExpired(record.expiresAt)) {
+      return "invalid_or_expired";
+    }
+
+    return "valid";
+  } catch {
+    return "unavailable";
+  }
+}
+
+export async function resetPasswordAction(
+  input: unknown,
+): Promise<ActionResult> {
+  const requestHeaders = await headers();
+  const clientIp = extractClientIp(requestHeaders);
+
+  const ipLimit = checkRateLimit({
+    key: `reset:ip:${clientIp}`,
+    limit: RESET_SUBMIT_MAX_PER_IP,
+    windowMs: RESET_SUBMIT_WINDOW_MS,
+  });
+
+  if (!ipLimit.allowed) {
+    return {
+      success: false,
+      message: "Too many password reset attempts. Please try again later.",
+    };
+  }
+
+  const parsed = resetPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Please review the highlighted fields and try again.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const { token, password } = parsed.data;
+  const tokenHash = hashToken(token);
+
+  try {
+    const newPasswordHash = await hashPassword(password);
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const record = await tx.passwordResetToken.findUnique({
+        where: { tokenHash },
+        select: { id: true, userId: true, expiresAt: true, usedAt: true },
+      });
+
+      if (!record || record.usedAt !== null || isTokenExpired(record.expiresAt)) {
+        return false;
+      }
+
+      // Atomic single-use claim to prevent race-condition reuse
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: {
+          id: record.id,
+          usedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: { usedAt: new Date() },
+      });
+
+      if (claimed.count !== 1) {
+        return false;
+      }
+
+      // Update password and revoke all existing JWT + DB sessions
+      await tx.user.update({
+        where: { id: record.userId },
+        data: {
+          passwordHash: newPasswordHash,
+          sessionVersion: { increment: 1 },
+        },
+      });
+
+      await tx.session.deleteMany({
+        where: { userId: record.userId },
+      });
+
+      // Remove any other outstanding reset tokens for this user
+      await tx.passwordResetToken.deleteMany({
+        where: {
+          userId: record.userId,
+          id: { not: record.id },
+        },
+      });
+
+      return true;
+    });
+
+    if (!updated) {
+      return {
+        success: false,
+        message:
+          "This password reset link is invalid or has expired. Please request a new one.",
+      };
+    }
+
+    return {
+      success: true,
+      message:
+        "Your password has been updated and existing sessions have been signed out. Please log in with your new password.",
+    };
+  } catch (error) {
+    console.error(
+      "[auth-reset] Password reset failed:",
+      error instanceof Error ? error.message : "unknown_error",
+    );
+    return {
+      success: false,
+      message: "Unable to reset your password right now. Please try again later.",
+    };
+  }
+}

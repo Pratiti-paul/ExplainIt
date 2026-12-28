@@ -19,11 +19,15 @@ export {
 } from "./card";
 export { Input, type InputProps } from "./input";
 export {
+  AlertCircleIcon,
   ArrowRightIcon,
   BellIcon,
   CheckCircleIcon,
   ChevronDownIcon,
   CloseIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LogOutIcon,
   MenuIcon,
   NavGlyph,
   SearchIcon,

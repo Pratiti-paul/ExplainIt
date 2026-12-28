@@ -16,8 +16,11 @@ import {
 } from "@/components/ui";
 import { APP_SIDEBAR_ITEMS } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
+import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import type { AuthenticatedUser } from "@/lib/auth/session";
 
 export interface AppShellProps {
+  user: AuthenticatedUser;
   children: ReactNode;
 }
 
@@ -70,7 +73,7 @@ function SidebarContent({
   );
 }
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -225,21 +228,24 @@ export function AppShell({ children }: AppShellProps) {
                 onClick={() => setProfileMenuOpen((open) => !open)}
                 className="inline-flex min-h-10 items-center gap-2 rounded-pill border border-border bg-surface-elevated py-1 ps-1 pe-2.5 transition-colors hover:border-border-strong"
               >
-                <Avatar name="Guest Scholar" size="sm" />
+                <Avatar name={user.name} src={user.image ?? undefined} size="sm" />
                 <ChevronDownIcon className="hidden size-3.5 text-ink-muted sm:block" />
               </button>
 
               {profileMenuOpen ? (
                 <div
                   id="topbar-profile-menu"
-                  className="absolute end-0 top-full mt-2 w-56 rounded-md border border-border bg-surface-elevated p-2 shadow-popover"
+                  className="absolute end-0 top-full mt-2 w-60 rounded-md border border-border bg-surface-elevated p-2 shadow-popover"
                 >
                   <div className="border-b border-border-subtle px-3 py-2">
-                    <p className="text-body-sm font-medium text-ink-heading">
-                      Guest Scholar
+                    <p className="truncate text-body-sm font-medium text-ink-heading">
+                      {user.name}
                     </p>
-                    <p className="text-caption text-ink-subtle">
-                      Shell preview mode
+                    <p className="truncate font-mono text-caption text-secondary">
+                      @{user.username}
+                    </p>
+                    <p className="mt-0.5 truncate text-caption text-ink-subtle">
+                      {user.email}
                     </p>
                   </div>
                   <div className="mt-1 flex flex-col gap-0.5">
@@ -257,6 +263,10 @@ export function AppShell({ children }: AppShellProps) {
                     >
                       Public Home
                     </Link>
+                    <div className="my-1 border-t border-border-subtle" />
+                    <SignOutButton
+                      onSignedOut={() => setProfileMenuOpen(false)}
+                    />
                   </div>
                 </div>
               ) : null}

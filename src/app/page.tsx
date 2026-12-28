@@ -40,7 +40,7 @@ export default function LandingPage() {
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
-                  href="/dashboard"
+                  href="/signup"
                   className={buttonVariants({ variant: "primary", size: "lg" })}
                 >
                   Start Learning
@@ -211,7 +211,7 @@ export default function LandingPage() {
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                   <Link
-                    href="/dashboard"
+                    href="/signup"
                     className={buttonVariants({
                       variant: "primary",
                       size: "lg",
@@ -221,13 +221,13 @@ export default function LandingPage() {
                     <ArrowRightIcon className="size-4" />
                   </Link>
                   <Link
-                    href="/dashboard"
+                    href="/login"
                     className={buttonVariants({
                       variant: "outline",
                       size: "lg",
                     })}
                   >
-                    Preview Workspace Shell
+                    Log In
                   </Link>
                 </div>
               </div>

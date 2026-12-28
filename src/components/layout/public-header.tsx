@@ -74,13 +74,13 @@ export function PublicHeader() {
 
         <div className="hidden items-center gap-2.5 md:flex">
           <Link
-            href="/dashboard"
+            href="/login"
             className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
             Login
           </Link>
           <Link
-            href="/dashboard"
+            href="/signup"
             className={buttonVariants({ variant: "primary", size: "sm" })}
           >
             Sign Up
@@ -124,7 +124,7 @@ export function PublicHeader() {
 
           <div className="mt-4 flex flex-col gap-2 border-t border-border-subtle pt-4">
             <Link
-              href="/dashboard"
+              href="/login"
               onClick={() => setMobileOpen(false)}
               className={buttonVariants({
                 variant: "outline",
@@ -135,7 +135,7 @@ export function PublicHeader() {
               Login
             </Link>
             <Link
-              href="/dashboard"
+              href="/signup"
               onClick={() => setMobileOpen(false)}
               className={buttonVariants({
                 variant: "primary",

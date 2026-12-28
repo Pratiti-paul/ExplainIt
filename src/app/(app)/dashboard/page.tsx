@@ -13,24 +13,29 @@ import {
   NavGlyph,
 } from "@/components/ui";
 import { CORE_MODULES } from "@/config/navigation";
+import { requireAuthenticatedUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Dashboard",
 };
 
-export default function DashboardPage() {
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const user = await requireAuthenticatedUser("/dashboard");
+
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4 border-b border-border-subtle pb-6 sm:flex-row sm:items-end sm:justify-between">
         <SectionHeading
           as="h1"
-          eyebrow="Workspace Shell"
-          title="Dashboard"
-          description="This placeholder view demonstrates the reusable authenticated application shell. Individual feature workflows, authentication, and data sources will be connected in upcoming phases."
+          eyebrow={`Signed in as @${user.username}`}
+          title={`Welcome, ${user.name}`}
+          description="Your authenticated workspace shell is active. Individual feature modules will be connected here in upcoming phases."
         />
         <Badge variant="success" className="self-start sm:self-auto">
           <CheckCircleIcon className="size-3.5" />
-          Shell Ready
+          Authenticated
         </Badge>
       </div>
 
@@ -41,9 +46,8 @@ export default function DashboardPage() {
               Editorial Scholar Layout Foundation
             </h2>
             <p className="mt-1.5 text-body-sm text-ink-muted">
-              Navigation, breadcrumb title, search input, notification trigger,
-              and profile menu are wired to the shared design tokens and ready
-              to host future pages under the same route group.
+              Your session is protected server-side with Auth.js, HTTP-only
+              cookies, and database-backed session version checks.
             </p>
           </div>
           <Link

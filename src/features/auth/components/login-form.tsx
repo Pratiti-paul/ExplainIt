@@ -1,0 +1,152 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { useState, type FormEvent } from "react";
+import { Button, Input } from "@/components/ui";
+import { getSafeCallbackUrl } from "@/lib/auth/redirect";
+import { loginSchema } from "@/lib/auth/validation";
+import { FormBanner } from "./form-banner";
+import { PasswordField } from "./password-field";
+
+export interface LoginFormProps {
+  callbackUrl?: string;
+  registered?: boolean;
+  resetSuccess?: boolean;
+}
+
+export function LoginForm({
+  callbackUrl,
+  registered = false,
+  resetSuccess = false,
+}: LoginFormProps) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<
+    Record<string, string[] | undefined>
+  >({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const safeDestination = getSafeCallbackUrl(callbackUrl, "/dashboard");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setFieldErrors({});
+
+    const parsed = loginSchema.safeParse({ email, password, rememberMe });
+    if (!parsed.success) {
+      setFieldErrors(parsed.error.flatten().fieldErrors);
+      setFormError("Please fix the highlighted fields and try again.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const result = await signIn("credentials", {
+        email: parsed.data.email,
+        password: parsed.data.password,
+        rememberMe: parsed.data.rememberMe ? "true" : "false",
+        redirect: false,
+        callbackUrl: safeDestination,
+      });
+
+      if (result?.error) {
+        if (result.error === "RATE_LIMITED") {
+          setFormError(
+            "Too many sign-in attempts. Please wait a few minutes and try again.",
+          );
+        } else {
+          setFormError("Invalid email address or password.");
+        }
+        return;
+      }
+
+      router.push(safeDestination);
+      router.refresh();
+    } catch {
+      setFormError("Unable to sign in right now. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      {registered ? (
+        <FormBanner
+          tone="success"
+          message="Your account has been created. Sign in below to enter your workspace."
+        />
+      ) : null}
+
+      {resetSuccess ? (
+        <FormBanner
+          tone="success"
+          message="Your password has been reset. Please sign in with your new password."
+        />
+      ) : null}
+
+      {formError ? <FormBanner tone="error" message={formError} /> : null}
+
+      <Input
+        label="Email address"
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        placeholder="you@example.com"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        error={fieldErrors.email?.[0]}
+      />
+
+      <div className="flex flex-col gap-1.5">
+        <PasswordField
+          label="Password"
+          name="password"
+          autoComplete="current-password"
+          required
+          placeholder="Enter your password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          error={fieldErrors.password?.[0]}
+        />
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-body-sm text-ink-muted">
+            <input
+              type="checkbox"
+              name="rememberMe"
+              checked={rememberMe}
+              onChange={(event) => setRememberMe(event.target.checked)}
+              className="size-4 rounded-xs border-border accent-primary"
+            />
+            <span>Remember this session</span>
+          </label>
+
+          <Link
+            href="/forgot-password"
+            className="text-body-sm font-medium text-secondary transition-colors hover:text-primary"
+          >
+            Forgot password?
+          </Link>
+        </div>
+      </div>
+
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        disabled={submitting}
+        className="mt-2 w-full"
+      >
+        {submitting ? "Signing in..." : "Sign in"}
+      </Button>
+    </form>
+  );
+}

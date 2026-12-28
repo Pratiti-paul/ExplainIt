@@ -1,0 +1,166 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { Button, Input } from "@/components/ui";
+import { signupSchema } from "@/lib/auth/validation";
+import { registerUserAction } from "../actions";
+import { FormBanner } from "./form-banner";
+import { PasswordField } from "./password-field";
+
+export function SignupForm() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<
+    Record<string, string[] | undefined>
+  >({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setFieldErrors({});
+
+    const payload = {
+      name,
+      username,
+      email,
+      password,
+      confirmPassword,
+      acceptTerms,
+    };
+
+    const parsed = signupSchema.safeParse(payload);
+    if (!parsed.success) {
+      setFieldErrors(parsed.error.flatten().fieldErrors);
+      setFormError("Please review the highlighted fields and try again.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const result = await registerUserAction(payload);
+
+      if (!result.success) {
+        if (result.fieldErrors) {
+          setFieldErrors(result.fieldErrors);
+        }
+        setFormError(result.message);
+        return;
+      }
+
+      router.push("/login?registered=1");
+    } catch {
+      setFormError("Unable to create your account right now. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      {formError ? <FormBanner tone="error" message={formError} /> : null}
+
+      <Input
+        label="Full name"
+        name="name"
+        type="text"
+        autoComplete="name"
+        required
+        placeholder="Ada Lovelace"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        error={fieldErrors.name?.[0]}
+      />
+
+      <Input
+        label="Username"
+        name="username"
+        type="text"
+        autoComplete="username"
+        required
+        placeholder="ada_lovelace"
+        hint="3–30 characters: lowercase letters, numbers, hyphens, or underscores."
+        value={username}
+        onChange={(event) => setUsername(event.target.value.toLowerCase())}
+        error={fieldErrors.username?.[0]}
+      />
+
+      <Input
+        label="Email address"
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        placeholder="you@example.com"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        error={fieldErrors.email?.[0]}
+      />
+
+      <PasswordField
+        label="Password"
+        name="password"
+        autoComplete="new-password"
+        required
+        placeholder="Create a strong password"
+        hint="At least 10 characters with uppercase, lowercase, number, and symbol."
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        error={fieldErrors.password?.[0]}
+      />
+
+      <PasswordField
+        label="Confirm password"
+        name="confirmPassword"
+        autoComplete="new-password"
+        required
+        placeholder="Re-enter your password"
+        value={confirmPassword}
+        onChange={(event) => setConfirmPassword(event.target.value)}
+        error={fieldErrors.confirmPassword?.[0]}
+      />
+
+      <div className="flex flex-col gap-1 pt-1">
+        <label className="flex cursor-pointer items-start gap-2.5 text-body-sm text-ink-muted">
+          <input
+            type="checkbox"
+            name="acceptTerms"
+            checked={acceptTerms}
+            onChange={(event) => setAcceptTerms(event.target.checked)}
+            aria-invalid={fieldErrors.acceptTerms ? true : undefined}
+            aria-describedby={
+              fieldErrors.acceptTerms ? "accept-terms-error" : undefined
+            }
+            className="mt-1 size-4 shrink-0 rounded-xs border-border accent-primary"
+          />
+          <span>
+            I agree to the ExplainIt Terms of Service and Community Guidelines.
+          </span>
+        </label>
+        {fieldErrors.acceptTerms?.[0] ? (
+          <p id="accept-terms-error" className="text-caption text-error">
+            {fieldErrors.acceptTerms[0]}
+          </p>
+        ) : null}
+      </div>
+
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        disabled={submitting}
+        className="mt-2 w-full"
+      >
+        {submitting ? "Creating account..." : "Create account"}
+      </Button>
+    </form>
+  );
+}
