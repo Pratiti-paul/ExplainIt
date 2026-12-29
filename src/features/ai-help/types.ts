@@ -1,0 +1,37 @@
+export type AiMessageRole = "user" | "assistant";
+
+export interface AiMessage {
+  id: string;
+  role: AiMessageRole;
+  content: string;
+  timestampLabel: string;
+  isPlaceholder?: boolean;
+}
+
+export interface AiConversation {
+  id: string;
+  title: string;
+  updatedLabel: string;
+  messages: AiMessage[];
+}
+
+export interface SuggestedPrompt {
+  id: string;
+  title: string;
+  description: string;
+  prompt: string;
+  tag: string;
+}
+
+export type MessageBlock =
+  | { type: "heading"; level: 1 | 2 | 3; text: string }
+  | { type: "paragraph"; text: string }
+  | { type: "code"; language: string; code: string }
+  | { type: "unordered-list"; items: string[] }
+  | { type: "ordered-list"; items: string[] };
+
+export type InlineSegment =
+  | { type: "text"; value: string }
+  | { type: "code"; value: string }
+  | { type: "bold"; value: string }
+  | { type: "italic"; value: string };

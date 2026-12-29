@@ -68,7 +68,7 @@ export const APP_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
     label: "AI Help",
     href: "/ai-help",
     icon: "ai-help",
-    available: false,
+    available: true,
   },
   {
     id: "debug-together",
@@ -136,6 +136,7 @@ export const CORE_MODULES: readonly CoreModuleItem[] = [
       "Draft, refine, and pressure-test ideas step by step while keeping human understanding at the center.",
     icon: "ai-help",
     tag: "Assisted",
+    href: "/ai-help",
   },
   {
     id: "debug-together",
