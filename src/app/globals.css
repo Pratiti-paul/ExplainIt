@@ -417,6 +417,16 @@
   }
 }
 
+/* Native modal scroll containment (prevents backdrop/inner scroll chaining) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 /* Ensure borders and focus states remain distinct in High Contrast / Forced Colors */
 @media (forced-colors: active) {
   :root {

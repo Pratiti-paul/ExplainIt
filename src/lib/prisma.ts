@@ -20,7 +20,9 @@ function getPrismaClient(): PrismaClient {
     "question" in existing &&
     "answer" in existing &&
     "questionVote" in existing &&
-    "answerVote" in existing
+    "answerVote" in existing &&
+    "community" in existing &&
+    "communityMember" in existing
   ) {
     return existing;
   }

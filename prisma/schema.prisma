@@ -27,6 +27,8 @@ model User {
   answers             Answer[]
   questionVotes       QuestionVote[]
   answerVotes         AnswerVote[]
+  createdCommunities  Community[]       @relation("CommunityCreator")
+  communityMembers    CommunityMember[]
 
   @@index([createdAt])
 }
@@ -154,4 +156,44 @@ model AnswerVote {
   @@unique([answerId, userId])
   @@index([answerId])
   @@index([userId])
+}
+
+enum CommunityMemberRole {
+  OWNER
+  MEMBER
+}
+
+model Community {
+  id          String            @id @default(cuid())
+  name        String
+  slug        String            @unique
+  description String            @db.Text
+  category    String
+  tags        String[]          @default([])
+  createdById String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  createdBy   User              @relation("CommunityCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  members     CommunityMember[]
+
+  @@index([category])
+  @@index([createdAt])
+  @@index([createdById])
+}
+
+model CommunityMember {
+  id          String              @id @default(cuid())
+  communityId String
+  userId      String
+  role        CommunityMemberRole @default(MEMBER)
+  joinedAt    DateTime            @default(now())
+
+  community   Community           @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId])
+  @@index([communityId])
+  @@index([userId])
+  @@index([communityId, role])
 }

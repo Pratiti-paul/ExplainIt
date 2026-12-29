@@ -1,0 +1,247 @@
+import { prisma } from "@/lib/prisma";
+import { findSampleDiscussionsBySlug } from "./data/sample-communities";
+import {
+  buildCommunityWhere,
+  COMMUNITIES_MAX_LOADED,
+  COMMUNITIES_PAGE_SIZE,
+  escapeLikePattern,
+  formatCommunityDate,
+  mapCommunitySummaryRecord,
+} from "./query-helpers";
+import type {
+  CommunitiesListResult,
+  CommunityCategoryFilter,
+  CommunityChipItem,
+  CommunityDetailItem,
+  CommunityScope,
+} from "./types";
+import { getCommunityMonogram } from "./validation";
+
+function logSanitizedError(scope: string, error: unknown) {
+  const name = error instanceof Error ? error.name : "UnknownError";
+  const code =
+    error &&
+    typeof error === "object" &&
+    "code" in error &&
+    typeof error.code === "string"
+      ? error.code
+      : undefined;
+  const message = error instanceof Error ? error.message : "unknown_error";
+  console.error(`[${scope}]`, { name, code, message });
+}
+
+export async function fetchCommunitiesList({
+  query = "",
+  category = "All",
+  scope = "all",
+  page = 1,
+  viewerUserId,
+}: {
+  query?: string;
+  category?: CommunityCategoryFilter;
+  scope?: CommunityScope;
+  page?: number;
+  viewerUserId: string;
+}): Promise<CommunitiesListResult> {
+  const trimmedQuery = query.trim();
+  const safePage = Math.max(1, page);
+  const take = Math.min(safePage * COMMUNITIES_PAGE_SIZE, COMMUNITIES_MAX_LOADED);
+
+  try {
+    let matchingIds: string[] | undefined;
+    if (trimmedQuery.length > 0) {
+      const pattern = `%${escapeLikePattern(trimmedQuery)}%`;
+      const rows = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT "id"
+        FROM "Community"
+        WHERE "name" ILIKE ${pattern} ESCAPE '\\'
+           OR "description" ILIKE ${pattern} ESCAPE '\\'
+           OR "category" ILIKE ${pattern} ESCAPE '\\'
+           OR EXISTS (
+             SELECT 1
+             FROM unnest("tags") AS tag
+             WHERE tag ILIKE ${pattern} ESCAPE '\\'
+           )
+      `;
+      matchingIds = rows.map((row) => row.id);
+    }
+
+    const myMembershipsPromise = prisma.communityMember.findMany({
+      where: { userId: viewerUserId },
+      orderBy: { joinedAt: "desc" },
+      select: {
+        role: true,
+        community: {
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    if (matchingIds !== undefined && matchingIds.length === 0) {
+      const myMemberships = await myMembershipsPromise;
+      const myCommunities: CommunityChipItem[] = myMemberships.map((m) => ({
+        id: m.community.id,
+        slug: m.community.slug,
+        name: m.community.name,
+        monogram: getCommunityMonogram(m.community.name),
+        role: m.role,
+      }));
+
+      return {
+        status: "ok",
+        communities: [],
+        myCommunities,
+        totalCount: 0,
+        hasMore: false,
+        page: safePage,
+        pageSize: COMMUNITIES_PAGE_SIZE,
+      };
+    }
+
+    const where = buildCommunityWhere({
+      category,
+      scope,
+      matchingIds,
+      viewerUserId,
+    });
+
+    const [rows, totalCount, myMemberships] = await Promise.all([
+      prisma.community.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take,
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          description: true,
+          category: true,
+          tags: true,
+          createdAt: true,
+          createdBy: {
+            select: {
+              username: true,
+            },
+          },
+          _count: {
+            select: {
+              members: true,
+            },
+          },
+          members: {
+            where: { userId: viewerUserId },
+            select: { role: true },
+            take: 1,
+          },
+        },
+      }),
+      prisma.community.count({ where }),
+      myMembershipsPromise,
+    ]);
+
+    const myCommunities: CommunityChipItem[] = myMemberships.map((m) => ({
+      id: m.community.id,
+      slug: m.community.slug,
+      name: m.community.name,
+      monogram: getCommunityMonogram(m.community.name),
+      role: m.role,
+    }));
+
+    return {
+      status: "ok",
+      communities: rows.map(mapCommunitySummaryRecord),
+      myCommunities,
+      totalCount,
+      hasMore: rows.length < totalCount && take < COMMUNITIES_MAX_LOADED,
+      page: safePage,
+      pageSize: COMMUNITIES_PAGE_SIZE,
+    };
+  } catch (error) {
+    logSanitizedError("communities-list", error);
+    return {
+      status: "error",
+      message: "Unable to load communities right now. Please try again shortly.",
+    };
+  }
+}
+
+export async function fetchCommunityDetailBySlug(
+  slug: string,
+  viewerUserId: string,
+): Promise<CommunityDetailItem | null> {
+  const community = await prisma.community.findUnique({
+    where: { slug },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      description: true,
+      category: true,
+      tags: true,
+      createdAt: true,
+      createdBy: {
+        select: {
+          username: true,
+        },
+      },
+      _count: {
+        select: {
+          members: true,
+        },
+      },
+      members: {
+        orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
+        select: {
+          id: true,
+          userId: true,
+          role: true,
+          joinedAt: true,
+          user: {
+            select: {
+              username: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!community) return null;
+
+  const viewerMembership = community.members.find(
+    (member) => member.userId === viewerUserId,
+  );
+  const ownerCount = community.members.filter(
+    (member) => member.role === "OWNER",
+  ).length;
+
+  const summary = mapCommunitySummaryRecord({
+    id: community.id,
+    slug: community.slug,
+    name: community.name,
+    description: community.description,
+    category: community.category,
+    tags: community.tags,
+    createdAt: community.createdAt,
+    createdBy: community.createdBy,
+    _count: community._count,
+    members: viewerMembership ? [{ role: viewerMembership.role }] : [],
+  });
+
+  return {
+    ...summary,
+    ownerCount,
+    members: community.members.map((member) => ({
+      id: member.id,
+      username: member.user.username,
+      role: member.role,
+      joinedAtIso: member.joinedAt.toISOString(),
+      joinedAtLabel: formatCommunityDate(member.joinedAt),
+    })),
+    sampleDiscussions: findSampleDiscussionsBySlug(community.slug),
+  };
+}

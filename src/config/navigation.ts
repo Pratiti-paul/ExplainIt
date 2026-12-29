@@ -61,7 +61,7 @@ export const APP_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
     label: "Communities",
     href: "/communities",
     icon: "communities",
-    available: false,
+    available: true,
   },
   {
     id: "ai-help",
@@ -126,6 +126,7 @@ export const CORE_MODULES: readonly CoreModuleItem[] = [
       "Learn alongside peers working through the same subjects, share curated guides, and build shared clarity.",
     icon: "communities",
     tag: "Spaces",
+    href: "/communities",
   },
   {
     id: "ai-help",
