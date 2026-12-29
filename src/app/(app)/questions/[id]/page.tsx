@@ -104,16 +104,12 @@ export default async function QuestionDetailPage({
             </span>
           </div>
 
-          <Badge variant={isSolved ? "success" : "blush"}>
-            {isSolved ? (
-              <>
-                <CheckCircleIcon className="size-3" />
-                Solved
-              </>
-            ) : (
-              "Open"
-            )}
-          </Badge>
+          {isSolved ? (
+            <Badge variant="success">
+              <CheckCircleIcon className="size-3" />
+              Solved
+            </Badge>
+          ) : null}
         </div>
 
         <p className="whitespace-pre-wrap break-words font-display text-display-md font-bold leading-snug text-ink-heading">

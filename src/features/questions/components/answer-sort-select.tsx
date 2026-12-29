@@ -26,19 +26,22 @@ export function AnswerSortSelect({ questionId, sort }: AnswerSortSelectProps) {
         value={sort}
         disabled={isPending}
         onChange={(event) => {
-          const next = event.target.value === "oldest" ? "oldest" : "newest";
+          const value = event.target.value;
+          const next =
+            value === "oldest" || value === "votes" ? value : "newest";
           const url =
-            next === "oldest"
-              ? `/questions/${questionId}?answers=oldest`
-              : `/questions/${questionId}`;
+            next === "newest"
+              ? `/questions/${questionId}`
+              : `/questions/${questionId}?answers=${next}`;
           startTransition(() => {
             router.replace(url, { scroll: false });
           });
         }}
         className="min-h-8 rounded-sm border border-border bg-surface-elevated px-2.5 py-1 text-caption text-ink transition-colors hover:border-border-strong focus-visible:border-ring disabled:opacity-60"
       >
-        <option value="newest">Newest first</option>
-        <option value="oldest">Oldest first</option>
+        <option value="newest">Newest</option>
+        <option value="oldest">Oldest</option>
+        <option value="votes">Most Votes</option>
       </select>
     </div>
   );

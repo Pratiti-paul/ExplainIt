@@ -100,7 +100,7 @@ export function AnswerForm({ questionId }: AnswerFormProps) {
             name="content"
             required
             rows={8}
-            placeholder="Share your explanation or solution..."
+            placeholder="Share your explanation, solution or perspective..."
             aria-invalid={fieldError ? true : undefined}
             aria-describedby={fieldError ? errorId : undefined}
             value={content}

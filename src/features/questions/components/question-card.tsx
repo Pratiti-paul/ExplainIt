@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   Badge,
   CheckCircleIcon,
-  EyeIcon,
   MessageSquareIcon,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -27,7 +26,7 @@ export function QuestionCard({
 
   return (
     <article className="flex flex-col gap-4 rounded-card border border-border bg-surface-elevated p-5 shadow-xs transition-all duration-[var(--duration-normal)] ease-[var(--ease-editorial)] hover:border-border-strong hover:shadow-card-hover sm:flex-row sm:gap-5 sm:p-6">
-      {/* Compact vertical vote/answer/view column on sm+ */}
+      {/* Compact vertical vote/answer column on sm+ */}
       <div className="hidden w-16 shrink-0 flex-col items-center gap-2.5 border-e border-border-subtle pe-4 text-center sm:flex">
         <UpvoteButton
           targetType="question"
@@ -51,16 +50,6 @@ export function QuestionCard({
           </span>
           <span className="sr-only">
             {question.answersCount === 1 ? "answer" : "answers"}
-          </span>
-        </div>
-
-        <div className="flex flex-col items-center gap-0.5 text-ink-subtle">
-          <EyeIcon className="size-3.5" aria-hidden="true" />
-          <span className="font-mono text-[0.6875rem] leading-none">
-            {question.viewCount}
-          </span>
-          <span className="sr-only">
-            {question.viewCount === 1 ? "view" : "views"}
           </span>
         </div>
       </div>
@@ -87,16 +76,12 @@ export function QuestionCard({
             </time>
           </div>
 
-          <Badge variant={isSolved ? "success" : "blush"}>
-            {isSolved ? (
-              <>
-                <CheckCircleIcon className="size-3" />
-                Solved
-              </>
-            ) : (
-              "Open"
-            )}
-          </Badge>
+          {isSolved ? (
+            <Badge variant="success">
+              <CheckCircleIcon className="size-3" />
+              Solved
+            </Badge>
+          ) : null}
         </div>
 
         <Link
@@ -150,10 +135,6 @@ export function QuestionCard({
           >
             <MessageSquareIcon className="size-3.5" aria-hidden="true" />
             {question.answersCount}
-          </span>
-          <span className="inline-flex items-center gap-1 text-ink-subtle">
-            <EyeIcon className="size-3.5" aria-hidden="true" />
-            {question.viewCount}
           </span>
         </div>
       </div>

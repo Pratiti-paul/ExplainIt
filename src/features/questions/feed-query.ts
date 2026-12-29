@@ -47,13 +47,22 @@ export function parseQuestionSort(raw?: string): QuestionSort {
 }
 
 export function parseAnswerSort(raw?: string): AnswerSort {
-  if (raw === "oldest") return "oldest";
+  if (raw === "oldest" || raw === "votes") return raw;
   return "newest";
 }
 
 export function buildAnswerOrderBy(
   sort: AnswerSort = "newest",
 ): Prisma.AnswerOrderByWithRelationInput[] {
+  if (sort === "votes") {
+    return [
+      { isAccepted: "desc" },
+      { votes: { _count: "desc" } },
+      { createdAt: "desc" },
+      { id: "desc" },
+    ];
+  }
+
   const direction: Prisma.SortOrder = sort === "oldest" ? "asc" : "desc";
   return [
     { isAccepted: "desc" },

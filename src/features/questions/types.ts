@@ -4,7 +4,7 @@ export type QuestionFilter = "all" | "answered" | "unanswered" | "mine";
 
 export type QuestionSort = "newest" | "votes" | "answers";
 
-export type AnswerSort = "newest" | "oldest";
+export type AnswerSort = "newest" | "oldest" | "votes";
 
 export interface QuestionAuthor {
   username: string;

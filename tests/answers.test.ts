@@ -66,10 +66,11 @@ describe("answer validation schemas", () => {
 });
 
 describe("answer sorting and mapping", () => {
-  it("parses newest/oldest sort and always orders accepted answer first", () => {
+  it("parses newest/oldest/votes sort and always orders accepted answer first", () => {
     assert.equal(parseAnswerSort(undefined), "newest");
     assert.equal(parseAnswerSort("invalid"), "newest");
     assert.equal(parseAnswerSort("oldest"), "oldest");
+    assert.equal(parseAnswerSort("votes"), "votes");
 
     assert.deepEqual(buildAnswerOrderBy("newest"), [
       { isAccepted: "desc" },
@@ -80,6 +81,12 @@ describe("answer sorting and mapping", () => {
       { isAccepted: "desc" },
       { createdAt: "asc" },
       { id: "asc" },
+    ]);
+    assert.deepEqual(buildAnswerOrderBy("votes"), [
+      { isAccepted: "desc" },
+      { votes: { _count: "desc" } },
+      { createdAt: "desc" },
+      { id: "desc" },
     ]);
   });
 
