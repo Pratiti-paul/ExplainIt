@@ -14,6 +14,8 @@ import {
   type CommunityCategoryFilter,
   type CommunityChipItem,
   type CommunityDetailItem,
+  type CommunityManageData,
+  type CommunityModerationQuestionItem,
   type CommunityOptionItem,
   type CommunityScope,
 } from "./types";
@@ -210,6 +212,7 @@ export async function fetchCommunityDetailBySlug(
       description: true,
       category: true,
       tags: true,
+      guidelines: true,
       createdAt: true,
       createdBy: {
         select: {
@@ -263,6 +266,7 @@ export async function fetchCommunityDetailBySlug(
 
   return {
     ...summary,
+    guidelines: [...community.guidelines],
     ownerCount,
     questionsCount: community._count.questions,
     members: community.members.map((member) => ({
@@ -272,5 +276,92 @@ export async function fetchCommunityDetailBySlug(
       joinedAtIso: member.joinedAt.toISOString(),
       joinedAtLabel: formatCommunityDate(member.joinedAt),
     })),
+  };
+}
+
+function mapModerationQuestion(row: {
+  id: string;
+  content: string;
+  tags: string[];
+  status: "OPEN" | "SOLVED";
+  createdAt: Date;
+  removedFromCommunityAt: Date | null;
+  author: { username: string };
+  _count: { answers: number; votes: number };
+}): CommunityModerationQuestionItem {
+  return {
+    id: row.id,
+    content: row.content,
+    authorUsername: row.author.username,
+    tags: [...row.tags],
+    answersCount: row._count.answers,
+    votesCount: row._count.votes,
+    isSolved: row.status === "SOLVED",
+    createdAtIso: row.createdAt.toISOString(),
+    createdAtLabel: formatCommunityDate(row.createdAt),
+    removedAtIso: row.removedFromCommunityAt
+      ? row.removedFromCommunityAt.toISOString()
+      : null,
+    removedAtLabel: row.removedFromCommunityAt
+      ? formatCommunityDate(row.removedFromCommunityAt)
+      : null,
+  };
+}
+
+export async function fetchCommunityManageData(
+  slug: string,
+  viewerUserId: string,
+): Promise<
+  | { status: "not_found" }
+  | { status: "forbidden"; communityName: string; slug: string }
+  | { status: "ok"; data: CommunityManageData }
+> {
+  const detail = await fetchCommunityDetailBySlug(slug, viewerUserId);
+  if (!detail) {
+    return { status: "not_found" };
+  }
+
+  if (detail.viewerRole !== "OWNER") {
+    return {
+      status: "forbidden",
+      communityName: detail.name,
+      slug: detail.slug,
+    };
+  }
+
+  const questionSelect = {
+    id: true,
+    content: true,
+    tags: true,
+    status: true,
+    createdAt: true,
+    removedFromCommunityAt: true,
+    author: { select: { username: true } },
+    _count: { select: { answers: true, votes: true } },
+  } as const;
+
+  const [activeRows, removedRows] = await Promise.all([
+    prisma.question.findMany({
+      where: { communityId: detail.id },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 50,
+      select: questionSelect,
+    }),
+    prisma.question.findMany({
+      where: { removedFromCommunityId: detail.id, communityId: null },
+      orderBy: [{ removedFromCommunityAt: "desc" }, { id: "desc" }],
+      take: 50,
+      select: questionSelect,
+    }),
+  ]);
+
+  return {
+    status: "ok",
+    data: {
+      ...detail,
+      removedQuestionsCount: removedRows.length,
+      activeQuestions: activeRows.map(mapModerationQuestion),
+      removedQuestions: removedRows.map(mapModerationQuestion),
+    },
   };
 }

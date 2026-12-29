@@ -13,8 +13,14 @@ import {
 import {
   communityMembershipSchema,
   createCommunitySchema,
+  deleteCommunitySchema,
   getCommunityMonogram,
+  manageCommunityMemberSchema,
+  moderateCommunityQuestionSchema,
   slugifyCommunityName,
+  transferOwnershipSchema,
+  updateCommunityGuidelinesSchema,
+  updateCommunitySchema,
   validateCommunityTag,
   validateCreateCommunityForm,
 } from "../src/features/communities/validation.ts";
@@ -190,5 +196,67 @@ describe("community query helpers", () => {
     assert.equal(mapped.viewerRole, "OWNER");
     assert.equal(mapped.createdByUsername, "founder_one");
     assert.equal("email" in mapped, false);
+  });
+
+  it("validates Phase 5D management, guidelines, ownership, moderation, and delete schemas", () => {
+    assert.equal(
+      updateCommunitySchema.safeParse({
+        communityId: "c-1",
+        name: "Updated Name",
+        description: "Updated description",
+        category: "Data Science",
+        tags: ["SQL"],
+        slug: "forged-slug",
+        createdById: "forged-user",
+      }).success,
+      true,
+    );
+
+    const guidelinesParsed = updateCommunityGuidelinesSchema.safeParse({
+      communityId: "c-1",
+      guidelines: ["  Explain your reasoning  ", "Be respectful"],
+    });
+    assert.equal(guidelinesParsed.success, true);
+    if (guidelinesParsed.success) {
+      assert.deepEqual(guidelinesParsed.data.guidelines, [
+        "Explain your reasoning",
+        "Be respectful",
+      ]);
+    }
+    assert.equal(
+      updateCommunityGuidelinesSchema.safeParse({
+        communityId: "c-1",
+        guidelines: ["   "],
+      }).success,
+      false,
+    );
+
+    const transferParsed = transferOwnershipSchema.safeParse({
+      communityId: "c-1",
+      targetMemberId: "m-2",
+    });
+    assert.equal(transferParsed.success, true);
+    if (transferParsed.success) {
+      assert.equal(transferParsed.data.retainOwnership, false);
+    }
+
+    assert.equal(
+      manageCommunityMemberSchema.safeParse({
+        communityId: "c-1",
+        memberId: "m-2",
+      }).success,
+      true,
+    );
+    assert.equal(
+      moderateCommunityQuestionSchema.safeParse({
+        communityId: "c-1",
+        questionId: "q-1",
+      }).success,
+      true,
+    );
+    assert.equal(
+      deleteCommunitySchema.safeParse({ communityId: "c-1" }).success,
+      true,
+    );
   });
 });

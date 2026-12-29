@@ -22,12 +22,32 @@ export type CommunityAccentVariant =
 
 export type CommunityDetailTab = "discussions" | "about" | "members";
 
+export type CommunityManageTab =
+  | "settings"
+  | "guidelines"
+  | "members"
+  | "moderation";
+
 export interface CommunityMemberItem {
   id: string;
   username: string;
   role: CommunityMemberRole;
   joinedAtIso: string;
   joinedAtLabel: string;
+}
+
+export interface CommunityModerationQuestionItem {
+  id: string;
+  content: string;
+  authorUsername: string;
+  tags: string[];
+  answersCount: number;
+  votesCount: number;
+  isSolved: boolean;
+  createdAtIso: string;
+  createdAtLabel: string;
+  removedAtIso: string | null;
+  removedAtLabel: string | null;
 }
 
 export interface CommunityOptionItem {
@@ -63,9 +83,16 @@ export interface CommunityChipItem {
 }
 
 export interface CommunityDetailItem extends CommunitySummaryItem {
+  guidelines: string[];
   members: CommunityMemberItem[];
   ownerCount: number;
   questionsCount: number;
+}
+
+export interface CommunityManageData extends CommunityDetailItem {
+  removedQuestionsCount: number;
+  activeQuestions: CommunityModerationQuestionItem[];
+  removedQuestions: CommunityModerationQuestionItem[];
 }
 
 export type CommunitiesListResult =

@@ -94,25 +94,29 @@ enum QuestionStatus {
 }
 
 model Question {
-  id          String         @id @default(cuid())
-  content     String         @db.Text
-  tags        String[]       @default([])
-  authorId    String
-  communityId String?
-  status      QuestionStatus @default(OPEN)
-  viewCount   Int            @default(0)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id                     String         @id @default(cuid())
+  content                String         @db.Text
+  tags                   String[]       @default([])
+  authorId               String
+  communityId            String?
+  removedFromCommunityId String?
+  removedFromCommunityAt DateTime?
+  status                 QuestionStatus @default(OPEN)
+  viewCount              Int            @default(0)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
 
-  author      User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  community   Community?     @relation(fields: [communityId], references: [id], onDelete: SetNull)
-  answers     Answer[]
-  votes       QuestionVote[]
+  author                 User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  community              Community?     @relation("CommunityQuestions", fields: [communityId], references: [id], onDelete: SetNull)
+  removedFromCommunity   Community?     @relation("RemovedCommunityQuestions", fields: [removedFromCommunityId], references: [id], onDelete: SetNull)
+  answers                Answer[]
+  votes                  QuestionVote[]
 
   @@index([createdAt])
   @@index([authorId])
   @@index([communityId])
   @@index([communityId, createdAt])
+  @@index([removedFromCommunityId])
   @@index([status, createdAt])
 }
 
@@ -174,13 +178,15 @@ model Community {
   description String            @db.Text
   category    String
   tags        String[]          @default([])
+  guidelines  String[]          @default([])
   createdById String
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
-  createdBy   User              @relation("CommunityCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  members     CommunityMember[]
-  questions   Question[]
+  createdBy        User              @relation("CommunityCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  members          CommunityMember[]
+  questions        Question[]        @relation("CommunityQuestions")
+  removedQuestions Question[]        @relation("RemovedCommunityQuestions")
 
   @@index([category])
   @@index([createdAt])

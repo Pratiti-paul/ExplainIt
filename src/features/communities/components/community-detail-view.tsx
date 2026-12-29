@@ -25,7 +25,11 @@ import {
 import { QuestionCard } from "@/features/questions/components";
 import type { QuestionItem, QuestionSort } from "@/features/questions/types";
 import { cn } from "@/lib/cn";
-import { joinCommunityAction, leaveCommunityAction } from "../actions";
+import {
+  joinCommunityAction,
+  leaveCommunityAction,
+  removeQuestionFromCommunityAction,
+} from "../actions";
 import { buildCommunityDetailUrl, formatMemberCount } from "../query-helpers";
 import type { CommunityDetailItem, CommunityDetailTab } from "../types";
 import { CommunityCover } from "./community-cover";
@@ -66,6 +70,10 @@ export function CommunityDetailView({
   const [membershipError, setMembershipError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<CommunityDetailTab>("discussions");
   const [searchInput, setSearchInput] = useState(discussionsQuery);
+  const [removeTarget, setRemoveTarget] = useState<QuestionItem | null>(null);
+  const [removingQuestion, setRemovingQuestion] = useState(false);
+  const [moderationError, setModerationError] = useState<string | null>(null);
+  const removeDialogRef = useRef<HTMLDialogElement>(null);
   const tabRefs = useRef<
     Partial<Record<CommunityDetailTab, HTMLButtonElement | null>>
   >({});
@@ -73,6 +81,36 @@ export function CommunityDetailView({
   useEffect(() => {
     setSearchInput(discussionsQuery);
   }, [discussionsQuery]);
+
+  useEffect(() => {
+    const dialog = removeDialogRef.current;
+    if (!dialog) return;
+    if (removeTarget && !dialog.open) dialog.showModal();
+    else if (!removeTarget && dialog.open) dialog.close();
+  }, [removeTarget]);
+
+  async function confirmRemoveFromCommunity() {
+    if (!removeTarget || removingQuestion) return;
+    setModerationError(null);
+    setRemovingQuestion(true);
+    try {
+      const result = await removeQuestionFromCommunityAction({
+        communityId: community.id,
+        questionId: removeTarget.id,
+      });
+      if (!result.success) {
+        setModerationError(result.message);
+        return;
+      }
+      setRemoveTarget(null);
+      router.refresh();
+    } catch (err) {
+      unstable_rethrow(err);
+      setModerationError("Unable to remove question right now.");
+    } finally {
+      setRemovingQuestion(false);
+    }
+  }
 
   const isSoleOwner = viewerRole === "OWNER" && community.ownerCount <= 1;
 
@@ -221,25 +259,39 @@ export function CommunityDetailView({
             </div>
 
             <div className="flex shrink-0 flex-col items-stretch gap-2 md:items-end">
-              <Button
-                variant={isMember ? "outline" : "primary"}
-                size="md"
-                disabled={pending}
-                aria-pressed={isMember}
-                onClick={handleToggleMembership}
-                className="w-full cursor-pointer sm:w-auto"
-              >
-                {pending ? (
-                  "Saving..."
-                ) : isMember ? (
-                  <>
-                    <CheckCircleIcon className="size-4 text-success" />
-                    {isSoleOwner ? "Owner (Joined)" : "Leave Community"}
-                  </>
-                ) : (
-                  "Join Community"
-                )}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {viewerRole === "OWNER" ? (
+                  <Link
+                    href={`/communities/${community.slug}/manage`}
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "md",
+                      className: "w-full sm:w-auto",
+                    })}
+                  >
+                    Manage Community
+                  </Link>
+                ) : null}
+                <Button
+                  variant={isMember ? "outline" : "primary"}
+                  size="md"
+                  disabled={pending}
+                  aria-pressed={isMember}
+                  onClick={handleToggleMembership}
+                  className="w-full cursor-pointer sm:w-auto"
+                >
+                  {pending ? (
+                    "Saving..."
+                  ) : isMember ? (
+                    <>
+                      <CheckCircleIcon className="size-4 text-success" />
+                      {isSoleOwner ? "Owner (Joined)" : "Leave Community"}
+                    </>
+                  ) : (
+                    "Join Community"
+                  )}
+                </Button>
+              </div>
               {membershipError ? (
                 <p
                   role="alert"
@@ -439,13 +491,28 @@ export function CommunityDetailView({
                 )}
               >
                 {discussions.map((question) => (
-                  <QuestionCard
-                    key={question.id}
-                    question={question}
-                    activeQuery={discussionsQuery}
-                    onSelectTag={handleToggleTag}
-                    showCommunityLabel={false}
-                  />
+                  <div key={question.id} className="flex flex-col gap-1.5">
+                    <QuestionCard
+                      question={question}
+                      activeQuery={discussionsQuery}
+                      onSelectTag={handleToggleTag}
+                      showCommunityLabel={false}
+                    />
+                    {viewerRole === "OWNER" ? (
+                      <div className="flex justify-end px-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModerationError(null);
+                            setRemoveTarget(question);
+                          }}
+                          className="cursor-pointer font-mono text-[0.6875rem] text-ink-subtle underline decoration-border-strong underline-offset-4 transition-colors hover:text-error hover:decoration-error"
+                        >
+                          Remove from community
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 ))}
 
                 {discussionsHasMore ? (
@@ -518,6 +585,27 @@ export function CommunityDetailView({
               <p className="mt-3 whitespace-pre-line text-body leading-relaxed text-ink">
                 {community.description}
               </p>
+
+              <h3 className="mt-6 font-display text-display-sm font-bold text-ink-heading">
+                Community Guidelines
+              </h3>
+              {community.guidelines.length > 0 ? (
+                <ul className="mt-3 flex flex-col gap-2.5 text-body-sm text-ink-muted">
+                  {community.guidelines.map((guideline, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-2.5 rounded-sm border border-border-subtle bg-surface-subtle/60 px-3.5 py-2.5"
+                    >
+                      <CheckCircleIcon className="mt-0.5 size-4 shrink-0 text-secondary" />
+                      <span>{guideline}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-body-sm text-ink-subtle">
+                  No guidelines have been published yet.
+                </p>
+              )}
 
               <h3 className="mt-6 font-display text-display-sm font-bold text-ink-heading">
                 Topics
@@ -640,6 +728,55 @@ export function CommunityDetailView({
           </div>
         </div>
       </div>
+
+      {viewerRole === "OWNER" ? (
+        <dialog
+          ref={removeDialogRef}
+          aria-labelledby="detail-remove-question-title"
+          onClose={() => setRemoveTarget(null)}
+          className="m-auto w-[min(100%-2rem,30rem)] rounded-card border border-border bg-surface-elevated p-6 text-ink shadow-popover backdrop:bg-ink/40 backdrop:backdrop-blur-[2px]"
+        >
+          <h1
+            id="detail-remove-question-title"
+            className="font-display text-display-sm font-bold text-ink-heading"
+          >
+            Remove Question from Community?
+          </h1>
+          <p className="mt-2 text-body-sm text-ink-muted">
+            This question will be removed from {community.name} and become a
+            global question. Its content, author, answers, and votes will be
+            preserved.
+          </p>
+          {moderationError ? (
+            <p role="alert" className="mt-3 text-caption text-error">
+              {moderationError}
+            </p>
+          ) : null}
+          <div className="mt-6 flex justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              autoFocus
+              disabled={removingQuestion}
+              onClick={() => setRemoveTarget(null)}
+              className="cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={removingQuestion}
+              onClick={confirmRemoveFromCommunity}
+              className="cursor-pointer bg-error text-on-primary hover:bg-error/90"
+            >
+              {removingQuestion ? "Removing..." : "Remove Question"}
+            </Button>
+          </div>
+        </dialog>
+      ) : null}
     </div>
   );
 }

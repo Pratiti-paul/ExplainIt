@@ -9,6 +9,10 @@ export {
   type CommunityDetailViewProps,
 } from "./community-detail-view";
 export {
+  CommunityManageView,
+  type CommunityManageViewProps,
+} from "./community-manage-view";
+export {
   CreateCommunityDialog,
   type CreateCommunityDialogProps,
 } from "./create-community-dialog";

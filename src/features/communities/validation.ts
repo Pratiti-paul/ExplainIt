@@ -94,6 +94,43 @@ export type CommunityMembershipInput = z.infer<
   typeof communityMembershipSchema
 >;
 
+export const updateCommunitySchema = createCommunitySchema.extend({
+  communityId: z.string().trim().min(1, "Missing community identifier."),
+});
+
+export type UpdateCommunityInput = z.infer<typeof updateCommunitySchema>;
+
+export const updateCommunityGuidelinesSchema = z.object({
+  communityId: z.string().trim().min(1, "Missing community identifier."),
+  guidelines: z
+    .array(z.string().trim().min(1, "Guidelines cannot be empty."))
+    .default([]),
+});
+
+export type UpdateCommunityGuidelinesInput = z.infer<
+  typeof updateCommunityGuidelinesSchema
+>;
+
+export const manageCommunityMemberSchema = z.object({
+  communityId: z.string().trim().min(1, "Missing community identifier."),
+  memberId: z.string().trim().min(1, "Missing member identifier."),
+});
+
+export const transferOwnershipSchema = z.object({
+  communityId: z.string().trim().min(1, "Missing community identifier."),
+  targetMemberId: z.string().trim().min(1, "Please select a member."),
+  retainOwnership: z.boolean().default(false),
+});
+
+export const moderateCommunityQuestionSchema = z.object({
+  communityId: z.string().trim().min(1, "Missing community identifier."),
+  questionId: z.string().trim().min(1, "Missing question identifier."),
+});
+
+export const deleteCommunitySchema = z.object({
+  communityId: z.string().trim().min(1, "Missing community identifier."),
+});
+
 export function validateCreateCommunityForm(
   values: CreateCommunityFormValues,
 ):
