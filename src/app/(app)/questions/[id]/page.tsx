@@ -5,6 +5,7 @@ import {
   Badge,
   CheckCircleIcon,
   MessageSquareIcon,
+  NavGlyph,
 } from "@/components/ui";
 import {
   AnswerForm,
@@ -102,6 +103,20 @@ export default async function QuestionDetailPage({
               {question.answersCount}{" "}
               {question.answersCount === 1 ? "answer" : "answers"}
             </span>
+            {question.community ? (
+              <>
+                <span aria-hidden="true" className="text-ink-subtle">
+                  &middot;
+                </span>
+                <Link
+                  href={`/communities/${question.community.slug}`}
+                  className="inline-flex items-center gap-1 rounded-pill border border-border bg-blush/55 px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium text-primary transition-colors duration-[var(--duration-fast)] hover:border-border-strong hover:bg-blush hover:text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <NavGlyph name="communities" className="size-3 shrink-0" />
+                  <span>{question.community.name}</span>
+                </Link>
+              </>
+            ) : null}
           </div>
 
           {isSolved ? (

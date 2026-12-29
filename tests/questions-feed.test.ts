@@ -76,6 +76,15 @@ describe("PostgreSQL where/orderBy builders", () => {
         AND: [{ answers: { some: {} } }, { id: { in: ["q1", "q2"] } }],
       },
     );
+    assert.deepEqual(
+      buildQuestionWhere({
+        communityId: "comm-1",
+        matchingIds: ["q1"],
+      }),
+      {
+        AND: [{ communityId: "comm-1" }, { id: { in: ["q1"] } }],
+      },
+    );
   });
 
   it("builds orderBy clauses for newest and most answers", () => {
@@ -123,6 +132,21 @@ describe("mapQuestionRecord", () => {
     assert.equal(mapped.hasUpvoted, true);
     assert.equal(mapped.viewCount, 7);
     assert.equal(mapped.status, "OPEN");
+    assert.equal(mapped.community, null);
     assert.equal(mapped.postedAtLabel, "Dec 29, 2026");
+
+    const linked = mapQuestionRecord({
+      ...rawRow,
+      community: {
+        id: "comm-1",
+        slug: "cs-hub",
+        name: "CS Hub",
+      },
+    });
+    assert.deepEqual(linked.community, {
+      id: "comm-1",
+      slug: "cs-hub",
+      name: "CS Hub",
+    });
   });
 });

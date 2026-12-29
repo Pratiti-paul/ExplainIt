@@ -52,6 +52,13 @@ export const createQuestionSchema = z.object({
       return true;
     }, "Duplicate tags are not allowed.")
     .default([]),
+  communityId: z
+    .string()
+    .trim()
+    .transform((value) => (value.length > 0 ? value : null))
+    .nullable()
+    .optional()
+    .transform((value) => value ?? null),
 });
 
 export type CreateQuestionInput = z.infer<typeof createQuestionSchema>;

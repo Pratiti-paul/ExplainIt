@@ -17,6 +17,7 @@ export interface QuestionFeedQueryOptions {
   sort?: QuestionSort;
   page?: number;
   viewerUserId?: string;
+  communityId?: string;
 }
 
 export interface QuestionDatabaseRow {
@@ -29,6 +30,11 @@ export interface QuestionDatabaseRow {
   author: {
     username: string;
   };
+  community?: {
+    id: string;
+    slug: string;
+    name: string;
+  } | null;
   _count: {
     answers: number;
     votes: number;
@@ -114,12 +120,18 @@ export function buildQuestionWhere({
   filter = "all",
   matchingIds,
   viewerUserId,
+  communityId,
 }: {
   filter?: QuestionFilter;
   matchingIds?: string[];
   viewerUserId?: string;
+  communityId?: string;
 }): Prisma.QuestionWhereInput {
   const conditions: Prisma.QuestionWhereInput[] = [];
+
+  if (communityId !== undefined) {
+    conditions.push({ communityId });
+  }
 
   if (filter === "answered") {
     conditions.push({ answers: { some: {} } });
@@ -178,6 +190,13 @@ export function mapQuestionRecord(row: QuestionDatabaseRow): QuestionItem {
     author: {
       username: row.author.username,
     },
+    community: row.community
+      ? {
+          id: row.community.id,
+          slug: row.community.slug,
+          name: row.community.name,
+        }
+      : null,
     status: row.status,
     viewCount: row.viewCount,
     answersCount: row._count.answers,

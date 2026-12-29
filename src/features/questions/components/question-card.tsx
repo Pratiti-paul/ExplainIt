@@ -5,6 +5,7 @@ import {
   Badge,
   CheckCircleIcon,
   MessageSquareIcon,
+  NavGlyph,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { QuestionItem } from "../types";
@@ -14,12 +15,14 @@ export interface QuestionCardProps {
   question: QuestionItem;
   activeQuery?: string;
   onSelectTag?: (tag: string) => void;
+  showCommunityLabel?: boolean;
 }
 
 export function QuestionCard({
   question,
   activeQuery = "",
   onSelectTag,
+  showCommunityLabel = true,
 }: QuestionCardProps) {
   const isSolved = question.status === "SOLVED";
   const normalizedActive = activeQuery.trim().toLowerCase();
@@ -74,6 +77,22 @@ export function QuestionCard({
             >
               {question.postedAtLabel}
             </time>
+            {showCommunityLabel && question.community ? (
+              <>
+                <span aria-hidden="true" className="text-ink-subtle">
+                  &middot;
+                </span>
+                <Link
+                  href={`/communities/${question.community.slug}`}
+                  className="inline-flex items-center gap-1 rounded-pill border border-border bg-blush/55 px-2.5 py-0.5 font-mono text-[0.6875rem] font-medium text-primary transition-colors duration-[var(--duration-fast)] hover:border-border-strong hover:bg-blush hover:text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <NavGlyph name="communities" className="size-3 shrink-0" />
+                  <span className="max-w-44 truncate">
+                    {question.community.name}
+                  </span>
+                </Link>
+              </>
+            ) : null}
           </div>
 
           {isSolved ? (

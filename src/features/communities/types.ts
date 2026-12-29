@@ -22,24 +22,19 @@ export type CommunityAccentVariant =
 
 export type CommunityDetailTab = "discussions" | "about" | "members";
 
-/** Temporary sample discussion preview shown only when available in Phase 5B. */
-export interface CommunitySampleDiscussion {
-  id: string;
-  content: string;
-  authorUsername: string;
-  postedAtLabel: string;
-  tags: readonly string[];
-  votesCount: number;
-  answersCount: number;
-  isSolved?: boolean;
-}
-
 export interface CommunityMemberItem {
   id: string;
   username: string;
   role: CommunityMemberRole;
   joinedAtIso: string;
   joinedAtLabel: string;
+}
+
+export interface CommunityOptionItem {
+  id: string;
+  slug: string;
+  name: string;
+  category: CommunityCategory;
 }
 
 export interface CommunitySummaryItem {
@@ -70,7 +65,7 @@ export interface CommunityChipItem {
 export interface CommunityDetailItem extends CommunitySummaryItem {
   members: CommunityMemberItem[];
   ownerCount: number;
-  sampleDiscussions: readonly CommunitySampleDiscussion[];
+  questionsCount: number;
 }
 
 export type CommunitiesListResult =

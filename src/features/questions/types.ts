@@ -10,6 +10,12 @@ export interface QuestionAuthor {
   username: string;
 }
 
+export interface QuestionCommunityRef {
+  id: string;
+  slug: string;
+  name: string;
+}
+
 export interface AnswerItem {
   id: string;
   content: string;
@@ -26,6 +32,7 @@ export interface QuestionItem {
   content: string;
   tags: readonly string[];
   author: QuestionAuthor;
+  community: QuestionCommunityRef | null;
   status: QuestionStatus;
   viewCount: number;
   answersCount: number;

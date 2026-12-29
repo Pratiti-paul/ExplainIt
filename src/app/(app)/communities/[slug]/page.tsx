@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CommunityDetailView } from "@/features/communities/components";
 import { fetchCommunityDetailBySlug } from "@/features/communities/queries";
+import {
+  parseQuestionPage,
+  parseQuestionSort,
+} from "@/features/questions/feed-query";
+import { fetchQuestionFeed } from "@/features/questions/queries";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 
@@ -28,10 +33,18 @@ export async function generateMetadata({
 
 export default async function CommunityDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ q?: string; sort?: string; page?: string }>;
 }) {
   const { slug } = await params;
+  const queryParams = await searchParams;
+  const discussionsQuery =
+    typeof queryParams.q === "string" ? queryParams.q.trim() : "";
+  const discussionsSort = parseQuestionSort(queryParams.sort);
+  const discussionsPage = parseQuestionPage(queryParams.page);
+
   const user = await requireAuthenticatedUser(`/communities/${slug}`);
   const community = await fetchCommunityDetailBySlug(slug, user.id);
 
@@ -39,5 +52,32 @@ export default async function CommunityDetailPage({
     notFound();
   }
 
-  return <CommunityDetailView community={community} />;
+  const discussionsFeed = await fetchQuestionFeed({
+    communityId: community.id,
+    query: discussionsQuery,
+    sort: discussionsSort,
+    page: discussionsPage,
+    viewerUserId: user.id,
+  });
+
+  return (
+    <CommunityDetailView
+      community={community}
+      discussions={discussionsFeed.status === "ok" ? discussionsFeed.questions : []}
+      discussionsTotalCount={
+        discussionsFeed.status === "ok" ? discussionsFeed.totalCount : 0
+      }
+      discussionsHasMore={
+        discussionsFeed.status === "ok" ? discussionsFeed.hasMore : false
+      }
+      discussionsPage={
+        discussionsFeed.status === "ok" ? discussionsFeed.page : discussionsPage
+      }
+      discussionsQuery={discussionsQuery}
+      discussionsSort={discussionsSort}
+      discussionsLoadError={
+        discussionsFeed.status === "error" ? discussionsFeed.message : undefined
+      }
+    />
+  );
 }

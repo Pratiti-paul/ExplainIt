@@ -94,21 +94,25 @@ enum QuestionStatus {
 }
 
 model Question {
-  id        String         @id @default(cuid())
-  content   String         @db.Text
-  tags      String[]       @default([])
-  authorId  String
-  status    QuestionStatus @default(OPEN)
-  viewCount Int            @default(0)
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id          String         @id @default(cuid())
+  content     String         @db.Text
+  tags        String[]       @default([])
+  authorId    String
+  communityId String?
+  status      QuestionStatus @default(OPEN)
+  viewCount   Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
-  author    User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  answers   Answer[]
-  votes     QuestionVote[]
+  author      User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  community   Community?     @relation(fields: [communityId], references: [id], onDelete: SetNull)
+  answers     Answer[]
+  votes       QuestionVote[]
 
   @@index([createdAt])
   @@index([authorId])
+  @@index([communityId])
+  @@index([communityId, createdAt])
   @@index([status, createdAt])
 }
 
@@ -176,6 +180,7 @@ model Community {
 
   createdBy   User              @relation("CommunityCreator", fields: [createdById], references: [id], onDelete: Restrict)
   members     CommunityMember[]
+  questions   Question[]
 
   @@index([category])
   @@index([createdAt])

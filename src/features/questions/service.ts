@@ -6,7 +6,7 @@ import { createQuestionSchema } from "./validation";
 export type QuestionFieldErrors = Record<string, string[] | undefined>;
 
 export type CreateQuestionServiceResult =
-  | { success: true; questionId: string }
+  | { success: true; questionId: string; communitySlug: string | null }
   | {
       success: false;
       code: "unauthorized" | "validation_error" | "database_error";
@@ -18,17 +18,24 @@ export interface CreateQuestionData {
   content: string;
   tags: string[];
   authorId: string;
+  communityId: string | null;
   status: "OPEN";
   viewCount: number;
 }
 
 export interface CreateQuestionDeps {
   getUser: () => Promise<Pick<AuthenticatedUser, "id"> | null>;
+  findCommunity: (id: string) => Promise<{ id: string; slug: string } | null>;
   createRecord: (data: CreateQuestionData) => Promise<{ id: string }>;
 }
 
 const defaultDeps: CreateQuestionDeps = {
   getUser: getCurrentUser,
+  findCommunity: async (id) =>
+    prisma.community.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    }),
   createRecord: async (data) =>
     prisma.question.create({
       data,
@@ -60,11 +67,33 @@ export async function createQuestionForUser(
   }
 
   try {
+    let verifiedCommunityId: string | null = null;
+    let communitySlug: string | null = null;
+
+    if (parsed.data.communityId !== null) {
+      const community = await deps.findCommunity(parsed.data.communityId);
+      if (!community) {
+        return {
+          success: false,
+          code: "validation_error",
+          message: "The selected community does not exist.",
+          fieldErrors: {
+            communityId: [
+              "Please select an existing community or post globally.",
+            ],
+          },
+        };
+      }
+      verifiedCommunityId = community.id;
+      communitySlug = community.slug;
+    }
+
     // Always derive authorId from the authenticated session/DB lookup, never client input.
     const created = await deps.createRecord({
       content: parsed.data.content,
       tags: parsed.data.tags,
       authorId: user.id,
+      communityId: verifiedCommunityId,
       status: "OPEN",
       viewCount: 0,
     });
@@ -72,6 +101,7 @@ export async function createQuestionForUser(
     return {
       success: true,
       questionId: created.id,
+      communitySlug,
     };
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";

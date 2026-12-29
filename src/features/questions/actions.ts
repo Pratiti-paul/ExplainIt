@@ -40,6 +40,9 @@ export async function createQuestionAction(
   }
 
   revalidatePath("/questions");
+  if (result.communitySlug) {
+    revalidatePath(`/communities/${result.communitySlug}`);
+  }
   redirect(`/questions/${result.questionId}`);
 }
 
@@ -73,6 +76,7 @@ export async function createAnswerAction(
 
   revalidatePath(`/questions/${result.questionId}`);
   revalidatePath("/questions");
+  revalidatePath("/communities/[slug]", "page");
   return { success: true, answerId: result.answerId };
 }
 
@@ -98,6 +102,7 @@ export async function toggleAcceptedAnswerAction(
 
   revalidatePath(`/questions/${result.questionId}`);
   revalidatePath("/questions");
+  revalidatePath("/communities/[slug]", "page");
   return { success: true, status: result.status };
 }
 
@@ -130,6 +135,7 @@ export async function toggleQuestionVoteAction(
 
   revalidatePath("/questions");
   revalidatePath(`/questions/${result.questionId}`);
+  revalidatePath("/communities/[slug]", "page");
   return {
     success: true,
     hasUpvoted: result.hasUpvoted,
@@ -155,6 +161,7 @@ export async function toggleAnswerVoteAction(
 
   revalidatePath(`/questions/${result.questionId}`);
   revalidatePath("/questions");
+  revalidatePath("/communities/[slug]", "page");
   return {
     success: true,
     hasUpvoted: result.hasUpvoted,

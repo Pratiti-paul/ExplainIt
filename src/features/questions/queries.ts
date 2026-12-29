@@ -13,10 +13,18 @@ import {
   type QuestionDatabaseRow,
   type QuestionFeedQueryOptions,
 } from "./feed-query";
-import type { AnswerItem, AnswerSort, QuestionFeedResult } from "./types";
+import type {
+  AnswerItem,
+  AnswerSort,
+  QuestionCommunityRef,
+  QuestionFeedResult,
+} from "./types";
 
 export interface QuestionFeedDeps {
-  findMatchingIds: (normalizedQuery: string) => Promise<string[]>;
+  findMatchingIds: (
+    normalizedQuery: string,
+    communityId?: string,
+  ) => Promise<string[]>;
   findQuestions: (args: {
     where: Prisma.QuestionWhereInput;
     orderBy: Prisma.QuestionOrderByWithRelationInput[];
@@ -27,20 +35,34 @@ export interface QuestionFeedDeps {
 }
 
 const defaultDeps: QuestionFeedDeps = {
-  findMatchingIds: async (normalizedQuery) => {
+  findMatchingIds: async (normalizedQuery, communityId) => {
     const pattern = `%${escapeLikePattern(normalizedQuery)}%`;
     // Case-insensitive search across question content and PostgreSQL text[] tags.
     // Tagged template parameters guarantee protection against SQL injection.
-    const rows = await prisma.$queryRaw<{ id: string }[]>`
-      SELECT "id"
-      FROM "Question"
-      WHERE "content" ILIKE ${pattern} ESCAPE '\\'
-         OR EXISTS (
-           SELECT 1
-           FROM unnest("tags") AS tag
-           WHERE tag ILIKE ${pattern} ESCAPE '\\'
-         )
-    `;
+    const rows = communityId
+      ? await prisma.$queryRaw<{ id: string }[]>`
+          SELECT "id"
+          FROM "Question"
+          WHERE "communityId" = ${communityId}
+            AND (
+              "content" ILIKE ${pattern} ESCAPE '\\'
+              OR EXISTS (
+                SELECT 1
+                FROM unnest("tags") AS tag
+                WHERE tag ILIKE ${pattern} ESCAPE '\\'
+              )
+            )
+        `
+      : await prisma.$queryRaw<{ id: string }[]>`
+          SELECT "id"
+          FROM "Question"
+          WHERE "content" ILIKE ${pattern} ESCAPE '\\'
+             OR EXISTS (
+               SELECT 1
+               FROM unnest("tags") AS tag
+               WHERE tag ILIKE ${pattern} ESCAPE '\\'
+             )
+        `;
     return rows.map((row) => row.id);
   },
   findQuestions: async ({ where, orderBy, take, viewerUserId }) =>
@@ -58,6 +80,13 @@ const defaultDeps: QuestionFeedDeps = {
         author: {
           select: {
             username: true,
+          },
+        },
+        community: {
+          select: {
+            id: true,
+            slug: true,
+            name: true,
           },
         },
         _count: {
@@ -93,7 +122,7 @@ export async function fetchQuestionFeed(
   try {
     let matchingIds: string[] | undefined;
     if (query.length > 0) {
-      matchingIds = await deps.findMatchingIds(query);
+      matchingIds = await deps.findMatchingIds(query, options.communityId);
       if (matchingIds.length === 0) {
         return {
           status: "ok",
@@ -110,6 +139,7 @@ export async function fetchQuestionFeed(
       filter,
       matchingIds,
       viewerUserId: options.viewerUserId,
+      communityId: options.communityId,
     });
     const orderBy = buildQuestionOrderBy(sort);
 
@@ -163,6 +193,7 @@ export interface QuestionDetailRecord {
   viewCount: number;
   authorId: string;
   author: { username: string };
+  community: QuestionCommunityRef | null;
   createdAtIso: string;
   postedAtLabel: string;
   answersCount: number;
@@ -189,6 +220,13 @@ export async function fetchQuestionDetail(
       author: {
         select: {
           username: true,
+        },
+      },
+      community: {
+        select: {
+          id: true,
+          slug: true,
+          name: true,
         },
       },
       _count: {
@@ -247,6 +285,13 @@ export async function fetchQuestionDetail(
     viewCount: question.viewCount,
     authorId: question.authorId,
     author: { username: question.author.username },
+    community: question.community
+      ? {
+          id: question.community.id,
+          slug: question.community.slug,
+          name: question.community.name,
+        }
+      : null,
     createdAtIso: question.createdAt.toISOString(),
     postedAtLabel: formatQuestionDate(question.createdAt),
     answersCount: question._count.answers,

@@ -73,6 +73,26 @@ describe("createQuestionSchema", () => {
       false,
     );
   });
+
+  it("handles optional communityId for global vs community-linked questions", () => {
+    const omitted = createQuestionSchema.safeParse({ content: "Global question" });
+    assert.equal(omitted.success, true);
+    if (omitted.success) assert.equal(omitted.data.communityId, null);
+
+    const blank = createQuestionSchema.safeParse({
+      content: "Blank community",
+      communityId: "   ",
+    });
+    assert.equal(blank.success, true);
+    if (blank.success) assert.equal(blank.data.communityId, null);
+
+    const linked = createQuestionSchema.safeParse({
+      content: "Community question",
+      communityId: "  comm_123  ",
+    });
+    assert.equal(linked.success, true);
+    if (linked.success) assert.equal(linked.data.communityId, "comm_123");
+  });
 });
 
 describe("validateSingleTag", () => {

@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { findSampleDiscussionsBySlug } from "./data/sample-communities";
 import {
   buildCommunityWhere,
   COMMUNITIES_MAX_LOADED,
@@ -8,14 +7,43 @@ import {
   formatCommunityDate,
   mapCommunitySummaryRecord,
 } from "./query-helpers";
-import type {
-  CommunitiesListResult,
-  CommunityCategoryFilter,
-  CommunityChipItem,
-  CommunityDetailItem,
-  CommunityScope,
+import {
+  COMMUNITY_CATEGORIES,
+  type CommunitiesListResult,
+  type CommunityCategory,
+  type CommunityCategoryFilter,
+  type CommunityChipItem,
+  type CommunityDetailItem,
+  type CommunityOptionItem,
+  type CommunityScope,
 } from "./types";
 import { getCommunityMonogram } from "./validation";
+
+export async function fetchCommunityOptions(): Promise<CommunityOptionItem[]> {
+  try {
+    const rows = await prisma.community.findMany({
+      orderBy: [{ name: "asc" }],
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        category: true,
+      },
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      category: (COMMUNITY_CATEGORIES as readonly string[]).includes(row.category)
+        ? (row.category as CommunityCategory)
+        : "Other",
+    }));
+  } catch (error) {
+    logSanitizedError("communities-options", error);
+    return [];
+  }
+}
 
 function logSanitizedError(scope: string, error: unknown) {
   const name = error instanceof Error ? error.name : "UnknownError";
@@ -191,6 +219,7 @@ export async function fetchCommunityDetailBySlug(
       _count: {
         select: {
           members: true,
+          questions: true,
         },
       },
       members: {
@@ -235,6 +264,7 @@ export async function fetchCommunityDetailBySlug(
   return {
     ...summary,
     ownerCount,
+    questionsCount: community._count.questions,
     members: community.members.map((member) => ({
       id: member.id,
       username: member.user.username,
@@ -242,6 +272,5 @@ export async function fetchCommunityDetailBySlug(
       joinedAtIso: member.joinedAt.toISOString(),
       joinedAtLabel: formatCommunityDate(member.joinedAt),
     })),
-    sampleDiscussions: findSampleDiscussionsBySlug(community.slug),
   };
 }

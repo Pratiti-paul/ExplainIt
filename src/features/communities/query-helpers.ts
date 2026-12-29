@@ -140,6 +140,29 @@ export function buildCommunitiesUrl({
   return qs.length > 0 ? `/communities?${qs}` : "/communities";
 }
 
+export function buildCommunityDetailUrl({
+  slug,
+  query = "",
+  sort = "newest",
+  page = 1,
+}: {
+  slug: string;
+  query?: string;
+  sort?: "newest" | "votes" | "answers";
+  page?: number;
+}): string {
+  const params = new URLSearchParams();
+  const trimmed = query.trim();
+  if (trimmed.length > 0) params.set("q", trimmed);
+  if (sort !== "newest") params.set("sort", sort);
+  if (page > 1) params.set("page", String(page));
+
+  const qs = params.toString();
+  return qs.length > 0
+    ? `/communities/${slug}?${qs}`
+    : `/communities/${slug}`;
+}
+
 export interface CommunityDatabaseRow {
   id: string;
   slug: string;
