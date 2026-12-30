@@ -2,7 +2,8 @@ import { z } from "zod";
 
 export const AI_HELP_MAX_REQUEST_BYTES = 64_000;
 export const AI_HELP_MAX_MESSAGES = 30;
-export const AI_HELP_CONTEXT_WINDOW = 24;
+export const AI_HELP_CONTEXT_WINDOW = 10;
+export const AI_HELP_MAX_CONTEXT_CHARS = 12_000;
 export const AI_HELP_MAX_MESSAGE_CHARS = 12_000;
 
 export const AI_HELP_RATE_LIMIT = {
@@ -41,21 +42,42 @@ export type AiChatMessageInput = z.infer<typeof aiChatMessageSchema>;
 export type AiChatRequestInput = z.infer<typeof aiChatRequestSchema>;
 
 /**
- * Keeps the most recent messages within the server context window while
- * ensuring the sequence never starts with an orphan assistant message.
+ * Keeps the most recent messages within both the message-count window and
+ * total character budget sent to Groq, without mutating client history.
+ *
+ * Guarantees:
+ * - The latest message (user question) is always preserved verbatim.
+ * - The trimmed sequence never starts with an orphan assistant message.
  */
 export function trimConversationContext(
   messages: readonly AiChatMessageInput[],
   maxMessages: number = AI_HELP_CONTEXT_WINDOW,
+  maxTotalChars: number = AI_HELP_MAX_CONTEXT_CHARS,
 ): AiChatMessageInput[] {
-  const sliced =
-    messages.length > maxMessages
-      ? messages.slice(messages.length - maxMessages)
-      : [...messages];
+  if (messages.length === 0) return [];
 
-  while (sliced.length > 1 && sliced[0]?.role === "assistant") {
-    sliced.shift();
+  const latest = messages[messages.length - 1];
+  const kept: AiChatMessageInput[] = [latest];
+  let totalChars = latest.content.length;
+
+  for (
+    let i = messages.length - 2;
+    i >= 0 && kept.length < maxMessages;
+    i -= 1
+  ) {
+    const candidate = messages[i];
+    if (totalChars + candidate.content.length > maxTotalChars) {
+      break;
+    }
+    kept.push(candidate);
+    totalChars += candidate.content.length;
   }
 
-  return sliced;
+  kept.reverse();
+
+  while (kept.length > 1 && kept[0]?.role === "assistant") {
+    kept.shift();
+  }
+
+  return kept;
 }

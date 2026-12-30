@@ -106,9 +106,14 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (error instanceof AiServiceError) {
+      const headers =
+        typeof error.retryAfterSeconds === "number" &&
+        error.retryAfterSeconds > 0
+          ? { "Retry-After": String(error.retryAfterSeconds) }
+          : undefined;
       return NextResponse.json(
         { error: error.message, code: error.code },
-        { status: error.httpStatus },
+        { status: error.httpStatus, headers },
       );
     }
 

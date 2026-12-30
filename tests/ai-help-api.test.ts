@@ -4,6 +4,7 @@ import {
   APIConnectionError,
   APIConnectionTimeoutError,
   AuthenticationError,
+  BadRequestError,
   InternalServerError,
   NotFoundError,
   PermissionDeniedError,
@@ -11,13 +12,20 @@ import {
 } from "groq-sdk";
 import {
   AiServiceError,
+  buildGroqRequestBody,
   createAiHelpStream,
+  DEFAULT_GROQ_FALLBACK_MODEL,
   DEFAULT_GROQ_MODEL,
   getGroqConfig,
+  GROQ_MAX_COMPLETION_TOKENS,
+  isEligibleForFallback,
   mapMessagesToGroqMessages,
   mapProviderError,
+  parseDurationToSeconds,
+  supportsReasoningNone,
   type GroqChatMessage,
   type GroqClientLike,
+  type GroqCompletionRequestBody,
 } from "../src/features/ai-help/ai-service.ts";
 import {
   removeMessageById,
@@ -25,6 +33,8 @@ import {
 } from "../src/features/ai-help/conversation-storage.ts";
 import { EXPLAINIT_AI_SYSTEM_PROMPT } from "../src/features/ai-help/system-prompt.ts";
 import {
+  AI_HELP_CONTEXT_WINDOW,
+  AI_HELP_MAX_CONTEXT_CHARS,
   AI_HELP_MAX_MESSAGES,
   aiChatRequestSchema,
   trimConversationContext,
@@ -49,7 +59,7 @@ async function readStreamToString(
   return result;
 }
 
-describe("ai-help chat request validation", () => {
+describe("ai-help chat request validation and context optimization", () => {
   it("accepts valid user/assistant conversations ending with a user message", () => {
     const parsed = aiChatRequestSchema.safeParse({
       messages: [
@@ -96,34 +106,109 @@ describe("ai-help chat request validation", () => {
     );
   });
 
-  it("trims conversation context cleanly without orphan leading assistant message", () => {
-    const messages = [
-      { role: "user" as const, content: "1" },
-      { role: "assistant" as const, content: "2" },
-      { role: "user" as const, content: "3" },
-      { role: "assistant" as const, content: "4" },
-      { role: "user" as const, content: "5" },
-    ];
-    const trimmed = trimConversationContext(messages, 4);
+  it("trims conversation context to 10 messages by default and drops orphan leading assistant", () => {
+    assert.equal(AI_HELP_CONTEXT_WINDOW, 10);
+    assert.equal(AI_HELP_MAX_CONTEXT_CHARS, 12_000);
+
+    const longHistory = Array.from({ length: 16 }, (_, idx) => ({
+      role: (idx % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
+      content: `msg-${idx + 1}`,
+    }));
+    // Ensure latest message is user
+    longHistory.push({ role: "user", content: "latest-question" });
+
+    const trimmed = trimConversationContext(longHistory);
+    assert.ok(trimmed.length <= AI_HELP_CONTEXT_WINDOW);
     assert.equal(trimmed[0].role, "user");
-    assert.equal(trimmed[trimmed.length - 1].content, "5");
+    assert.equal(trimmed[trimmed.length - 1].content, "latest-question");
+  });
+
+  it("enforces character budget while never truncating the latest user message", () => {
+    const hugeLatest = "X".repeat(2_000);
+    const trimmed = trimConversationContext(
+      [
+        { role: "user", content: "old-question" },
+        { role: "assistant", content: "A".repeat(1_500) },
+        { role: "user", content: "recent-question" },
+        { role: "assistant", content: "B".repeat(500) },
+        { role: "user", content: hugeLatest },
+      ],
+      10,
+      1_200,
+    );
+
+    assert.equal(trimmed.length, 1);
+    assert.equal(trimmed[0].role, "user");
+    assert.equal(trimmed[0].content, hugeLatest);
+
+    const keepsRecent = trimConversationContext(
+      [
+        { role: "user", content: "u1-" + "1".repeat(600) },
+        { role: "assistant", content: "a1-" + "2".repeat(600) },
+        { role: "user", content: "u2-short" },
+        { role: "assistant", content: "a2-short" },
+        { role: "user", content: "u3-latest" },
+      ],
+      10,
+      500,
+    );
+    assert.deepEqual(
+      keepsRecent.map((m) => m.content),
+      ["u2-short", "a2-short", "u3-latest"],
+    );
   });
 });
 
-describe("ai-help Groq service (mocked, no credits used)", () => {
-  it("reads GROQ_API_KEY and defaults GROQ_MODEL to openai/gpt-oss-120b", () => {
-    assert.equal(DEFAULT_GROQ_MODEL, "openai/gpt-oss-120b");
+describe("ai-help Groq service optimization (mocked, no credits used)", () => {
+  it("defaults to qwen/qwen3.8-27b with openai/gpt-oss-120b fallback and prevents self-fallback", () => {
+    assert.equal(DEFAULT_GROQ_MODEL, "qwen/qwen3.8-27b");
+    assert.equal(DEFAULT_GROQ_FALLBACK_MODEL, "openai/gpt-oss-120b");
+    assert.equal(GROQ_MAX_COMPLETION_TOKENS, 1200);
+
     assert.deepEqual(getGroqConfig({}), {
       apiKey: null,
-      model: DEFAULT_GROQ_MODEL,
+      model: "qwen/qwen3.8-27b",
+      fallbackModel: "openai/gpt-oss-120b",
     });
+
     assert.deepEqual(
       getGroqConfig({
         GROQ_API_KEY: "  gsk-test  ",
-        GROQ_MODEL: "llama-3.3-70b-versatile",
+        GROQ_MODEL: "openai/gpt-oss-120b",
       }),
-      { apiKey: "gsk-test", model: "llama-3.3-70b-versatile" },
+      {
+        apiKey: "gsk-test",
+        model: "openai/gpt-oss-120b",
+        fallbackModel: null,
+      },
     );
+
+    assert.deepEqual(
+      getGroqConfig({
+        GROQ_API_KEY: "gsk-test",
+        GROQ_MODEL: "qwen/qwen3.8-27b",
+        GROQ_FALLBACK_MODEL: "openai/gpt-oss-20b",
+      }),
+      {
+        apiKey: "gsk-test",
+        model: "qwen/qwen3.8-27b",
+        fallbackModel: "openai/gpt-oss-20b",
+      },
+    );
+  });
+
+  it("sets max_completion_tokens=1200 and applies reasoning_effort='none' only for supported Qwen3 models", () => {
+    assert.equal(supportsReasoningNone("qwen/qwen3.8-27b"), true);
+    assert.equal(supportsReasoningNone("openai/gpt-oss-120b"), false);
+
+    const msgs = mapMessagesToGroqMessages([{ role: "user", content: "Hi" }]);
+    const qwenBody = buildGroqRequestBody("qwen/qwen3.8-27b", msgs);
+    assert.equal(qwenBody.max_completion_tokens, 1200);
+    assert.equal(qwenBody.reasoning_effort, "none");
+
+    const gptOssBody = buildGroqRequestBody("openai/gpt-oss-120b", msgs);
+    assert.equal(gptOssBody.max_completion_tokens, 1200);
+    assert.equal("reasoning_effort" in gptOssBody, false);
   });
 
   it("prepends system prompt and preserves user/assistant roles", () => {
@@ -156,18 +241,16 @@ describe("ai-help Groq service (mocked, no credits used)", () => {
     );
   });
 
-  it("streams text chunks progressively and sends system message + Groq roles", async () => {
-    let capturedModel = "";
+  it("streams text chunks progressively from primary model with system prompt and token controls", async () => {
+    let capturedBody: GroqCompletionRequestBody | null = null;
     let capturedMessages: GroqChatMessage[] = [];
-    let capturedStream = false;
 
     const mockClient: GroqClientLike = {
       chat: {
         completions: {
           create: async (params) => {
-            capturedModel = params.model;
+            capturedBody = params;
             capturedMessages = params.messages;
-            capturedStream = params.stream;
             return (async function* () {
               yield { choices: [{ delta: { content: "### Answer\n" } }] };
               yield { choices: [{ delta: { content: null } }] };
@@ -185,21 +268,207 @@ describe("ai-help Groq service (mocked, no credits used)", () => {
         { role: "assistant", content: "Hello!" },
         { role: "user", content: "What is binary search complexity?" },
       ],
-      env: {
-        GROQ_API_KEY: "gsk-mock",
-      },
+      env: { GROQ_API_KEY: "gsk-mock" },
       clientFactory: () => mockClient,
     });
 
     const text = await readStreamToString(stream);
     assert.equal(text, "### Answer\nBinary search is `O(log n)`.");
-    assert.equal(capturedModel, "openai/gpt-oss-120b");
-    assert.equal(capturedStream, true);
+    assert.equal(capturedBody!.model, "qwen/qwen3.8-27b");
+    assert.equal(capturedBody!.stream, true);
+    assert.equal(capturedBody!.max_completion_tokens, 1200);
+    assert.equal(capturedBody!.reasoning_effort, "none");
     assert.equal(capturedMessages[0].role, "system");
     assert.equal(capturedMessages[0].content, EXPLAINIT_AI_SYSTEM_PROMPT);
     assert.equal(capturedMessages[1].role, "user");
     assert.equal(capturedMessages[2].role, "assistant");
     assert.equal(capturedMessages[3].role, "user");
+  });
+
+  it("falls back once to openai/gpt-oss-120b on eligible HTTP 429 TPM rate limit and streams response", async () => {
+    const calls: GroqCompletionRequestBody[] = [];
+
+    const mockClient: GroqClientLike = {
+      chat: {
+        completions: {
+          create: async (params) => {
+            calls.push(params);
+            if (calls.length === 1) {
+              throw new RateLimitError(
+                429,
+                { error: { message: "Rate limit reached on tokens per minute (TPM)" } },
+                "Rate limit reached on tokens per minute (TPM). Please try again in 12.4s.",
+                new Headers({ "x-ratelimit-reset-tokens": "12.4s" }),
+              );
+            }
+            return (async function* () {
+              yield { choices: [{ delta: { content: "Fallback " } }] };
+              yield { choices: [{ delta: { content: "response ok." } }] };
+            })();
+          },
+        },
+      },
+    };
+
+    const stream = await createAiHelpStream({
+      messages: [{ role: "user", content: "Explain BFS" }],
+      env: { GROQ_API_KEY: "gsk-mock" },
+      clientFactory: () => mockClient,
+    });
+
+    const text = await readStreamToString(stream);
+    assert.equal(text, "Fallback response ok.");
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].model, "qwen/qwen3.8-27b");
+    assert.equal(calls[0].reasoning_effort, "none");
+    assert.equal(calls[1].model, "openai/gpt-oss-120b");
+    assert.equal("reasoning_effort" in calls[1], false);
+    assert.equal(calls[1].max_completion_tokens, 1200);
+  });
+
+  it("never loops fallback infinitely when both primary and fallback return 429", async () => {
+    const calls: string[] = [];
+
+    const mockClient: GroqClientLike = {
+      chat: {
+        completions: {
+          create: async (params) => {
+            calls.push(params.model);
+            throw new RateLimitError(
+              429,
+              { error: "tpm" },
+              "Rate limit reached on tokens per minute (TPM)",
+              new Headers({ "retry-after": "18" }),
+            );
+          },
+        },
+      },
+    };
+
+    await assert.rejects(
+      () =>
+        createAiHelpStream({
+          messages: [{ role: "user", content: "Explain DFS" }],
+          env: { GROQ_API_KEY: "gsk-mock" },
+          clientFactory: () => mockClient,
+        }),
+      (err: unknown) =>
+        err instanceof AiServiceError &&
+        err.code === "rate_limit" &&
+        err.httpStatus === 429 &&
+        err.retryAfterSeconds === 18 &&
+        err.message.includes("18 seconds"),
+    );
+    assert.deepEqual(calls, ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"]);
+  });
+
+  it("does NOT fallback on authentication, permission, invalid request, or daily quota errors", async () => {
+    const cases: Array<{ label: string; error: Error; expectedCode: string }> = [
+      {
+        label: "401 auth",
+        error: new AuthenticationError(401, { error: "bad" }, "invalid api key", new Headers()),
+        expectedCode: "auth_error",
+      },
+      {
+        label: "403 permission",
+        error: new PermissionDeniedError(403, { error: "denied" }, "forbidden", new Headers()),
+        expectedCode: "permission_denied",
+      },
+      {
+        label: "400 bad request",
+        error: new BadRequestError(400, { error: "invalid" }, "bad request", new Headers()),
+        expectedCode: "provider_error",
+      },
+      {
+        label: "429 daily quota",
+        error: new RateLimitError(
+          429,
+          { error: "quota" },
+          "Rate limit reached on requests per day (RPD)",
+          new Headers({
+            "x-ratelimit-remaining-requests": "0",
+            "x-ratelimit-reset-requests": "2h15m",
+          }),
+        ),
+        expectedCode: "daily_quota",
+      },
+    ];
+
+    for (const item of cases) {
+      let attemptCount = 0;
+      const mockClient: GroqClientLike = {
+        chat: {
+          completions: {
+            create: async () => {
+              attemptCount += 1;
+              throw item.error;
+            },
+          },
+        },
+      };
+
+      assert.equal(isEligibleForFallback(item.error), false, item.label);
+      await assert.rejects(
+        () =>
+          createAiHelpStream({
+            messages: [{ role: "user", content: "Hello" }],
+            env: { GROQ_API_KEY: "gsk-mock" },
+            clientFactory: () => mockClient,
+          }),
+        (err: unknown) =>
+          err instanceof AiServiceError && err.code === item.expectedCode,
+        item.label,
+      );
+      assert.equal(attemptCount, 1, `Expected no fallback for ${item.label}`);
+    }
+  });
+
+  it("parses Retry-After and Groq reset duration headers accurately", () => {
+    assert.equal(parseDurationToSeconds("15"), 15);
+    assert.equal(parseDurationToSeconds("6.757s"), 7);
+    assert.equal(parseDurationToSeconds("250ms"), 1);
+    assert.equal(parseDurationToSeconds("1m30s"), 90);
+    assert.equal(parseDurationToSeconds("2h52m48s"), 10_368);
+    assert.equal(parseDurationToSeconds(""), undefined);
+
+    const tokenResetErr = mapProviderError(
+      new RateLimitError(
+        429,
+        { error: "tpm" },
+        "Rate limit reached on tokens per minute",
+        new Headers({ "x-ratelimit-reset-tokens": "14.2s" }),
+      ),
+    );
+    assert.equal(tokenResetErr.code, "rate_limit");
+    assert.equal(tokenResetErr.retryAfterSeconds, 15);
+    assert.ok(tokenResetErr.message.includes("15 seconds"));
+
+    const retryHeaderErr = mapProviderError(
+      new RateLimitError(
+        429,
+        { error: "rpm" },
+        "Too many requests",
+        new Headers({ "retry-after": "22" }),
+      ),
+    );
+    assert.equal(retryHeaderErr.retryAfterSeconds, 22);
+    assert.ok(retryHeaderErr.message.includes("22 seconds"));
+
+    const dailyErr = mapProviderError(
+      new RateLimitError(
+        429,
+        { error: "tpd" },
+        "Rate limit reached on tokens per day (TPD)",
+        new Headers({
+          "x-ratelimit-remaining-requests": "0",
+          "x-ratelimit-reset-requests": "3h",
+        }),
+      ),
+    );
+    assert.equal(dailyErr.code, "daily_quota");
+    assert.equal(dailyErr.httpStatus, 429);
+    assert.equal(dailyErr.retryAfterSeconds, 10_800);
+    assert.ok(dailyErr.message.includes("today's free-tier quota limit"));
   });
 
   it("rejects empty streams and maps interrupted streams cleanly", async () => {
@@ -297,12 +566,6 @@ describe("ai-help Groq service (mocked, no credits used)", () => {
     assert.equal(perm403.code, "permission_denied");
     assert.equal(perm403.httpStatus, 403);
     assert.equal(perm403.message.includes("secret"), false);
-
-    const rate429 = mapProviderError(
-      new RateLimitError(429, { error: "limit" }, "rate limit reached", headers),
-    );
-    assert.equal(rate429.code, "rate_limit");
-    assert.equal(rate429.httpStatus, 429);
 
     const model404 = mapProviderError(
       new NotFoundError(404, { error: "missing" }, "model_not_found", headers),
