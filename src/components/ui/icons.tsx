@@ -224,6 +224,13 @@ export function NavGlyph({
           <circle cx="12" cy="16" r="0.5" fill="currentColor" />
         </svg>
       );
+    case "courses":
+      return (
+        <svg {...baseProps(props)}>
+          <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a2 2 0 0 1 2 2v14.5a1.5 1.5 0 0 0-1.5-1.5h-7A2.5 2.5 0 0 0 2 20.5Z" />
+          <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a2 2 0 0 0-2 2v14.5a1.5 1.5 0 0 1 1.5-1.5h7a2.5 2.5 0 0 1 2.5 2.5Z" />
+        </svg>
+      );
     case "communities":
       return (
         <svg {...baseProps(props)}>
