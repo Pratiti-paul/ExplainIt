@@ -68,13 +68,6 @@ export const APP_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
     icon: "ai-help",
     available: true,
   },
-  {
-    id: "settings",
-    label: "Settings",
-    href: "/settings",
-    icon: "settings",
-    available: true,
-  },
 ] as const;
 
 export const CORE_MODULES: readonly CoreModuleItem[] = [

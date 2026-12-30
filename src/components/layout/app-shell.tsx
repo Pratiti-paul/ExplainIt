@@ -85,7 +85,9 @@ export function AppShell({ user, children }: AppShellProps) {
   const activeItem = APP_SIDEBAR_ITEMS.find((item) =>
     isNavItemActive(pathname, item.href),
   );
-  const pageTitle = activeItem?.label ?? "Dashboard";
+  const pageTitle =
+    activeItem?.label ??
+    (isNavItemActive(pathname, "/settings") ? "Settings" : "Dashboard");
 
   function openDrawer() {
     const dialog = drawerRef.current;
