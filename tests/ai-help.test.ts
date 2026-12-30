@@ -21,6 +21,12 @@ import {
   parseInlineSegments,
   parseMessageBlocks,
 } from "../src/features/ai-help/format-message.ts";
+import {
+  findFirstPlaceholderRange,
+  formatPromptForComposer,
+  RESPONSE_FOLLOW_UP_ACTIONS,
+} from "../src/features/ai-help/learning-actions.ts";
+import { EXPLAINIT_AI_SYSTEM_PROMPT } from "../src/features/ai-help/system-prompt.ts";
 
 describe("ai-help message parser", () => {
   it("parses headings, paragraphs, lists, and fenced code blocks", () => {
@@ -88,20 +94,106 @@ describe("ai-help message parser", () => {
   });
 });
 
-describe("ai-help Phase 6A mock dataset", () => {
-  it("provides the 4 required suggested prompt cards and initial conversations", () => {
+describe("ai-help learning actions and prompt templates", () => {
+  it("provides the 4 editable learning action cards and populates composer cleanly", () => {
     assert.equal(SUGGESTED_PROMPTS.length, 4);
     assert.deepEqual(
       SUGGESTED_PROMPTS.map((item) => item.title),
       [
-        "Understand a concept",
-        "Debug my code",
-        "Solve step by step",
-        "Test my knowledge",
+        "Explain a Concept",
+        "Debug My Code",
+        "Step-by-Step Solution",
+        "Quiz Me",
       ],
     );
+
+    for (const item of SUGGESTED_PROMPTS) {
+      assert.ok(item.categoryLabel.length > 0);
+      const draft = formatPromptForComposer(item.prompt);
+      const range = findFirstPlaceholderRange(draft);
+      assert.ok(
+        range !== null,
+        `Expected editable [placeholder] inside "${item.title}" prompt`,
+      );
+      const token = draft.slice(range.start, range.end);
+      assert.ok(token.startsWith("[") && token.endsWith("]"));
+    }
+
+    assert.equal(findFirstPlaceholderRange("Plain prompt with no tokens"), null);
     assert.ok(INITIAL_MOCK_CONVERSATIONS.length >= 2);
     assert.ok(buildPlaceholderAiResponse("Help me debug my loop").includes("```ts"));
+  });
+
+  it("exposes the 3 contextual response follow-up actions and appends them cleanly", () => {
+    assert.deepEqual(
+      RESPONSE_FOLLOW_UP_ACTIONS.map((action) => action.label),
+      ["Explain simpler", "Give another example", "Quiz me on this topic"],
+    );
+
+    for (const action of RESPONSE_FOLLOW_UP_ACTIONS) {
+      assert.ok(action.prompt.trim().length > 10);
+      assert.ok(action.ariaLabel.trim().length > 10);
+    }
+
+    // Simulating a learner clicking a follow-up action in an active conversation
+    let seq = 0;
+    const nextId = () => `follow-${++seq}`;
+    const initial: PersistedAiHelpState = {
+      activeId: "c-1",
+      conversations: [
+        {
+          id: "c-1",
+          title: "Binary Search",
+          updatedLabel: "Today",
+          messages: [
+            {
+              id: "u-1",
+              role: "user",
+              content: "Explain binary search.",
+              timestampLabel: "10:00 AM",
+            },
+            {
+              id: "a-1",
+              role: "assistant",
+              content: "Binary search halves the sorted search range.",
+              timestampLabel: "10:00 AM",
+            },
+          ],
+        },
+      ],
+    };
+
+    const afterFollowUp = appendMessageToConversation(
+      initial,
+      "c-1",
+      {
+        id: "u-2",
+        role: "user",
+        content: RESPONSE_FOLLOW_UP_ACTIONS[0].prompt,
+        timestampLabel: "10:01 AM",
+      },
+      nextId,
+    ).state;
+
+    assert.equal(afterFollowUp.conversations[0].messages.length, 3);
+    assert.equal(afterFollowUp.conversations[0].messages[2].role, "user");
+    assert.equal(
+      afterFollowUp.conversations[0].messages[2].content,
+      RESPONSE_FOLLOW_UP_ACTIONS[0].prompt,
+    );
+    assert.equal(afterFollowUp.conversations[0].title, "Binary Search");
+  });
+
+  it("includes structured beginner, math, and programming tutoring rules in system prompt", () => {
+    const prompt = EXPLAINIT_AI_SYSTEM_PROMPT.toLowerCase();
+    assert.ok(prompt.includes("beginner-friendly"));
+    assert.ok(prompt.includes("analogy") || prompt.includes("analogies"));
+    assert.ok(prompt.includes("line by line"));
+    assert.ok(prompt.includes("mathematical"));
+    assert.ok(prompt.includes("equation"));
+    assert.ok(prompt.includes("worked example"));
+    assert.ok(prompt.includes("time and space complexity"));
+    assert.ok(prompt.includes("follow-up question"));
   });
 });
 

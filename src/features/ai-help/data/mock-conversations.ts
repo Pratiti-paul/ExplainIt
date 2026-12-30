@@ -6,35 +6,50 @@ import type { AiConversation, SuggestedPrompt } from "../types.ts";
  */
 export const SUGGESTED_PROMPTS: readonly SuggestedPrompt[] = [
   {
-    id: "understand-concept",
-    title: "Understand a concept",
-    description: "Explain a difficult topic in simple terms.",
+    id: "explain-concept",
+    categoryLabel: "Concept",
+    title: "Explain a Concept",
+    description: "Break a difficult topic down into clear, beginner-friendly steps.",
     prompt:
-      "Explain how recursion and the call stack work using a simple mental model and a short example.",
+      "Explain [topic or concept] in simple, beginner-friendly terms. Use an everyday analogy, break it into clear steps, and include a short example.",
     icon: "thinktank",
   },
   {
     id: "debug-code",
-    title: "Debug my code",
-    description: "Help me identify and fix coding errors.",
-    prompt:
-      "Help me debug why my binary search loop gets stuck on a two-element array.",
+    categoryLabel: "Debug",
+    title: "Debug My Code",
+    description: "Share your code and error to find the root cause and fix.",
+    prompt: [
+      "Help me debug this code:",
+      "",
+      "```",
+      "[paste your code here]",
+      "```",
+      "",
+      "What I expected: [expected behavior]",
+      "What happened instead: [error or actual behavior]",
+    ].join("\n"),
     icon: "debug",
   },
   {
-    id: "solve-step-by-step",
-    title: "Solve step by step",
-    description: "Walk me through a problem with detailed reasoning.",
-    prompt:
-      "Give me a step-by-step solution for reversing a singly linked list iteratively.",
+    id: "step-by-step",
+    categoryLabel: "Walkthrough",
+    title: "Step-by-Step Solution",
+    description: "Walk through a problem with clear reasoning at every step.",
+    prompt: [
+      "Walk me through a step-by-step solution for this problem:",
+      "",
+      "[describe your problem or paste the question]",
+    ].join("\n"),
     icon: "questions",
   },
   {
-    id: "test-knowledge",
-    title: "Test my knowledge",
-    description: "Quiz me and evaluate my understanding.",
+    id: "quiz-me",
+    categoryLabel: "Practice",
+    title: "Quiz Me",
+    description: "Test your understanding with targeted questions and feedback.",
     prompt:
-      "Quiz me on time complexity and Big-O notation with three short questions.",
+      "Quiz me on [topic] with 3 short questions (one easy, one medium, one challenging). Wait for my answers before revealing the solutions.",
     icon: "recognition",
   },
 ] as const;

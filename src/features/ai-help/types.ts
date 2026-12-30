@@ -19,10 +19,18 @@ export interface AiConversation {
 
 export interface SuggestedPrompt {
   id: string;
+  categoryLabel: string;
   title: string;
   description: string;
   prompt: string;
   icon: "thinktank" | "debug" | "questions" | "recognition";
+}
+
+export interface ResponseFollowUpAction {
+  id: "explain-simpler" | "another-example" | "quiz-me";
+  label: string;
+  ariaLabel: string;
+  prompt: string;
 }
 
 export type MessageBlock =

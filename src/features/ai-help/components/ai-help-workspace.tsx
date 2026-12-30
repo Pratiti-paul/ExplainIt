@@ -32,10 +32,15 @@ import {
   INITIAL_MOCK_CONVERSATIONS,
   SUGGESTED_PROMPTS,
 } from "../data/mock-conversations";
+import {
+  findFirstPlaceholderRange,
+  formatPromptForComposer,
+} from "../learning-actions";
 import type { AiMessage } from "../types";
 import { trimConversationContext } from "../validation";
 import { ConversationSidebar } from "./conversation-sidebar";
 import { FormattedMessage } from "./formatted-message";
+import { ResponseActions } from "./response-actions";
 
 const CHAT_ENDPOINT = "/api/ai-help/chat";
 
@@ -99,6 +104,9 @@ export function AiHelpWorkspace() {
   const [draft, setDraft] = useState("");
   const [isResponding, setIsResponding] = useState(false);
   const [hasFirstToken, setHasFirstToken] = useState(false);
+  const [streamingMessageId, setStreamingMessageId] = useState<string | null>(
+    null,
+  );
   const [chatError, setChatError] = useState<{
     conversationId: string;
     message: string;
@@ -150,7 +158,7 @@ export function AiHelpWorkspace() {
     const el = composerRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 176)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
   }, [draft]);
 
   // Light-dismiss fallback for browsers without native <dialog closedby="any">
@@ -250,6 +258,7 @@ export function AiHelpWorkspace() {
     setChatError(null);
     setIsResponding(true);
     setHasFirstToken(false);
+    setStreamingMessageId(null);
     streamingMsgIdRef.current = null;
 
     const payloadMessages = trimConversationContext(
@@ -300,6 +309,7 @@ export function AiHelpWorkspace() {
         if (!assistantMsgId) {
           assistantMsgId = nextLocalId("ai");
           streamingMsgIdRef.current = assistantMsgId;
+          setStreamingMessageId(assistantMsgId);
           setHasFirstToken(true);
 
           const assistantMessage: AiMessage = {
@@ -374,9 +384,28 @@ export function AiHelpWorkspace() {
         abortControllerRef.current = null;
       }
       streamingMsgIdRef.current = null;
+      setStreamingMessageId(null);
       setHasFirstToken(false);
       setIsResponding(false);
     }
+  }
+
+  function populateComposer(templatePrompt: string) {
+    if (isResponding) return;
+    const formatted = formatPromptForComposer(templatePrompt);
+    setDraft(formatted);
+
+    window.setTimeout(() => {
+      const el = composerRef.current;
+      if (!el) return;
+      el.focus();
+      const range = findFirstPlaceholderRange(formatted);
+      if (range) {
+        el.setSelectionRange(range.start, range.end);
+      } else {
+        el.setSelectionRange(formatted.length, formatted.length);
+      }
+    }, 0);
   }
 
   function sendPrompt(rawText: string) {
@@ -549,15 +578,15 @@ export function AiHelpWorkspace() {
               </p>
             </div>
 
-            {/* 4 compact editorial prompt cards */}
+            {/* 4 distinguishable editorial learning action cards */}
             <div className="mt-10 grid w-full max-w-2xl gap-3 sm:grid-cols-2">
               {SUGGESTED_PROMPTS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   disabled={isResponding}
-                  onClick={() => sendPrompt(item.prompt)}
-                  className="group flex cursor-pointer items-start gap-3.5 rounded-xl border border-border bg-surface-elevated p-4 text-start transition-all duration-[var(--duration-fast)] hover:border-border-strong hover:bg-blush/20 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                  onClick={() => populateComposer(item.prompt)}
+                  className="group flex cursor-pointer items-start gap-3.5 rounded-xl border border-border bg-surface-elevated p-4 text-start transition-all duration-[var(--duration-fast)] hover:border-border-strong hover:bg-blush/20 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span
                     aria-hidden="true"
@@ -566,7 +595,10 @@ export function AiHelpWorkspace() {
                     <NavGlyph name={item.icon} className="size-4" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-display text-[1.0625rem] font-bold leading-snug text-ink-heading group-hover:text-secondary">
+                    <span className="block font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-secondary">
+                      {item.categoryLabel}
+                    </span>
+                    <span className="mt-0.5 block font-display text-[1.0625rem] font-bold leading-snug text-ink-heading group-hover:text-secondary">
                       {item.title}
                     </span>
                     <span className="mt-0.5 block text-caption leading-relaxed text-ink-muted">
@@ -576,6 +608,9 @@ export function AiHelpWorkspace() {
                 </button>
               ))}
             </div>
+            <p className="mt-4 text-center font-mono text-[0.6875rem] text-ink-subtle">
+              Select an action to draft a prompt — edit it freely before sending.
+            </p>
           </div>
         ) : (
           /* Centered conversation reading column (~850px max width) */
@@ -632,6 +667,14 @@ export function AiHelpWorkspace() {
                   <div className="ps-0 sm:ps-9">
                     <FormattedMessage content={message.content} />
                   </div>
+
+                  {!(isResponding && streamingMessageId === message.id) ? (
+                    <ResponseActions
+                      content={message.content}
+                      disabled={isResponding}
+                      onFollowUp={sendPrompt}
+                    />
+                  ) : null}
                 </article>
               );
             })}
@@ -716,7 +759,7 @@ export function AiHelpWorkspace() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleComposerKeyDown}
-              className="max-h-44 min-h-10 flex-1 resize-none bg-transparent py-2 text-body-sm leading-relaxed text-ink placeholder:text-ink-subtle/80 focus-visible:outline-none disabled:opacity-60"
+              className="max-h-[13.75rem] min-h-10 flex-1 resize-none bg-transparent py-2 text-body-sm leading-relaxed text-ink placeholder:text-ink-subtle/80 focus-visible:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
