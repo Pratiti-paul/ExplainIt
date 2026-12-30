@@ -8,7 +8,15 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function AiHelpPage() {
+interface AiHelpPageProps {
+  searchParams: Promise<{ chat?: string | string[] }>;
+}
+
+export default async function AiHelpPage({ searchParams }: AiHelpPageProps) {
   await requireAuthenticatedUser("/ai-help");
-  return <AiHelpWorkspace />;
+  const resolved = await searchParams;
+  const rawChat = Array.isArray(resolved.chat) ? resolved.chat[0] : resolved.chat;
+  const initialChatId = rawChat?.trim() || null;
+
+  return <AiHelpWorkspace initialChatId={initialChatId} />;
 }

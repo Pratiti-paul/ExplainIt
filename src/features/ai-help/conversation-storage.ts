@@ -389,3 +389,34 @@ export function removeMessageById(
     }),
   };
 }
+
+/**
+ * Resolves initial AI Help state on route load:
+ * - Visiting `/ai-help` directly (no `?chat=` param) ALWAYS starts a fresh
+ *   new-chat landing page (`activeId: null`) while preserving all saved chats.
+ * - Visiting/refreshing `/ai-help?chat=<id>` restores that exact conversation
+ *   if it exists in storage.
+ */
+export function resolveInitialAiHelpState(
+  storage: StorageLike | null,
+  requestedChatId: string | null | undefined,
+  fallbackConversations: readonly AiConversation[],
+): PersistedAiHelpState {
+  const restored = readAiHelpState(storage, fallbackConversations);
+  const trimmedId = requestedChatId?.trim() || "";
+
+  if (
+    trimmedId &&
+    restored.conversations.some((conv) => conv.id === trimmedId)
+  ) {
+    return {
+      conversations: restored.conversations,
+      activeId: trimmedId,
+    };
+  }
+
+  return {
+    conversations: restored.conversations,
+    activeId: null,
+  };
+}

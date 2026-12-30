@@ -6,6 +6,15 @@ import {
   parseInlineSegments,
   parseMessageBlocks,
 } from "../format-message";
+import { tokenizeCode, type CodeTokenType } from "../highlight-code";
+
+const TOKEN_CLASSES: Record<CodeTokenType, string> = {
+  plain: "text-ink",
+  keyword: "font-medium text-primary",
+  string: "text-success",
+  comment: "italic text-ink-subtle",
+  number: "text-warning",
+};
 
 function renderInline(text: string): ReactNode[] {
   return parseInlineSegments(text).map((segment, idx) => {
@@ -39,6 +48,7 @@ function renderInline(text: string): ReactNode[] {
 
 function CodeBlock({ language, code }: { language: string; code: string }) {
   const [copied, setCopied] = useState(false);
+  const tokens = tokenizeCode(code, language);
 
   async function handleCopy() {
     try {
@@ -51,8 +61,8 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   }
 
   return (
-    <div className="my-2 overflow-hidden rounded-md border border-border bg-surface-code">
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-blush/35 px-3 py-1.5">
+    <div className="my-2 overflow-hidden rounded-xl border border-border bg-surface-code">
+      <div className="flex items-center justify-between gap-2 border-b border-border/80 bg-blush/30 px-3.5 py-2">
         <span className="font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-ink-muted">
           {language}
         </span>
@@ -60,7 +70,7 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
           type="button"
           onClick={handleCopy}
           aria-label={copied ? "Code copied" : "Copy code block"}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-xs px-2 py-0.5 font-mono text-[0.6875rem] text-primary transition-colors hover:bg-blush/70"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-0.5 font-mono text-[0.6875rem] text-primary transition-colors hover:bg-blush/65"
         >
           {copied ? (
             <>
@@ -70,13 +80,19 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
           ) : (
             <>
               <CopyIcon className="size-3" />
-              <span>Copy</span>
+              <span>Copy code</span>
             </>
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3.5 text-[0.8125rem] leading-relaxed text-ink">
-        <code className="font-mono">{code}</code>
+      <pre className="overflow-x-auto p-4 text-[0.8125rem] leading-relaxed">
+        <code className="font-mono">
+          {tokens.map((token, idx) => (
+            <span key={idx} className={TOKEN_CLASSES[token.type]}>
+              {token.value}
+            </span>
+          ))}
+        </code>
       </pre>
     </div>
   );
@@ -90,14 +106,14 @@ export function FormattedMessage({ content }: FormattedMessageProps) {
   const blocks = parseMessageBlocks(content);
 
   return (
-    <div className="flex flex-col gap-2.5 text-body-sm leading-relaxed text-ink">
+    <div className="flex flex-col gap-3 text-body-sm leading-[1.7] text-ink">
       {blocks.map((block, index) => {
         switch (block.type) {
           case "heading":
             return (
               <h3
                 key={index}
-                className="mt-1 font-display text-[1.0625rem] font-bold leading-snug text-ink-heading"
+                className="mt-2 font-display text-[1.125rem] font-bold leading-snug text-ink-heading first:mt-0"
               >
                 {renderInline(block.text)}
               </h3>

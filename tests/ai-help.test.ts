@@ -7,10 +7,12 @@ import {
   deleteConversationAndResolveActive,
   readAiHelpState,
   renameConversation,
+  resolveInitialAiHelpState,
   writeAiHelpState,
   type PersistedAiHelpState,
   type StorageLike,
 } from "../src/features/ai-help/conversation-storage.ts";
+import { tokenizeCode } from "../src/features/ai-help/highlight-code.ts";
 import {
   buildPlaceholderAiResponse,
   INITIAL_MOCK_CONVERSATIONS,
@@ -24,6 +26,7 @@ import {
 import {
   findFirstPlaceholderRange,
   formatPromptForComposer,
+  LEARNING_TOPIC_SHORTCUTS,
   RESPONSE_FOLLOW_UP_ACTIONS,
 } from "../src/features/ai-help/learning-actions.ts";
 import { EXPLAINIT_AI_SYSTEM_PROMPT } from "../src/features/ai-help/system-prompt.ts";
@@ -127,7 +130,7 @@ describe("ai-help learning actions and prompt templates", () => {
   it("exposes the 3 contextual response follow-up actions and appends them cleanly", () => {
     assert.deepEqual(
       RESPONSE_FOLLOW_UP_ACTIONS.map((action) => action.label),
-      ["Explain simpler", "Give another example", "Quiz me on this topic"],
+      ["Explain simpler", "Give another example", "Quiz me"],
     );
 
     for (const action of RESPONSE_FOLLOW_UP_ACTIONS) {
@@ -394,5 +397,99 @@ describe("ai-help conversation storage and New Chat behaviour", () => {
       INITIAL_MOCK_CONVERSATIONS.length,
     );
     assert.equal(recoveredSchema.activeId, null);
+  });
+
+  it("opens a fresh new-chat landing page on /ai-help while restoring ?chat=<id> on refresh", () => {
+    const storage = createMemoryStorage();
+    const saved: PersistedAiHelpState = {
+      activeId: "chat-2",
+      conversations: [
+        {
+          id: "chat-1",
+          title: "Recursion Notes",
+          updatedLabel: "Today",
+          messages: [
+            {
+              id: "m1",
+              role: "user",
+              content: "Explain recursion",
+              timestampLabel: "9:00 AM",
+            },
+          ],
+        },
+        {
+          id: "chat-2",
+          title: "SQL Indexes",
+          updatedLabel: "Today",
+          messages: [
+            {
+              id: "m2",
+              role: "user",
+              content: "Explain B-trees",
+              timestampLabel: "10:00 AM",
+            },
+          ],
+        },
+      ],
+    };
+    writeAiHelpState(storage, saved);
+
+    // Direct sidebar navigation to /ai-help (no ?chat=) -> fresh landing page, chats preserved
+    const freshVisit = resolveInitialAiHelpState(
+      storage,
+      null,
+      INITIAL_MOCK_CONVERSATIONS,
+    );
+    assert.equal(freshVisit.activeId, null);
+    assert.equal(freshVisit.conversations.length, 2);
+    assert.equal(freshVisit.conversations[0].messages[0].content, "Explain recursion");
+
+    // Refreshing active conversation /ai-help?chat=chat-2 -> restores exact chat
+    const refreshed = resolveInitialAiHelpState(
+      storage,
+      "chat-2",
+      INITIAL_MOCK_CONVERSATIONS,
+    );
+    assert.equal(refreshed.activeId, "chat-2");
+    assert.equal(refreshed.conversations[1].messages[0].content, "Explain B-trees");
+
+    // Unknown ?chat= param -> safe fresh landing page without deleting saved chats
+    const unknown = resolveInitialAiHelpState(
+      storage,
+      "missing-chat",
+      INITIAL_MOCK_CONVERSATIONS,
+    );
+    assert.equal(unknown.activeId, null);
+    assert.equal(unknown.conversations.length, 2);
+  });
+
+  it("provides all 6 topic shortcuts with editable prompts and syntax-highlights code safely", () => {
+    assert.deepEqual(
+      LEARNING_TOPIC_SHORTCUTS.map((t) => t.label),
+      [
+        "Programming",
+        "Data Structures & Algorithms",
+        "Mathematics",
+        "Computer Science",
+        "Machine Learning",
+        "General Learning",
+      ],
+    );
+    for (const topic of LEARNING_TOPIC_SHORTCUTS) {
+      assert.ok(topic.prompts.length >= 2);
+      for (const p of topic.prompts) {
+        assert.ok(findFirstPlaceholderRange(p.prompt) !== null);
+      }
+    }
+
+    const pyTokens = tokenizeCode('def f(): # hi\n  return "ok" + 42', "python");
+    assert.ok(pyTokens.some((t) => t.type === "keyword" && t.value === "def"));
+    assert.ok(pyTokens.some((t) => t.type === "comment" && t.value === "# hi"));
+    assert.ok(pyTokens.some((t) => t.type === "string" && t.value === '"ok"'));
+    assert.ok(pyTokens.some((t) => t.type === "number" && t.value === "42"));
+
+    const sqlTokens = tokenizeCode("-- lookup\nSELECT id FROM users", "sql");
+    assert.ok(sqlTokens.some((t) => t.type === "comment" && t.value === "-- lookup"));
+    assert.ok(sqlTokens.some((t) => t.type === "keyword" && t.value === "SELECT"));
   });
 });

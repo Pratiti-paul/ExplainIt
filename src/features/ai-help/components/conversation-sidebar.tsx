@@ -83,20 +83,20 @@ export function ConversationSidebar({
   return (
     <div
       className={cn(
-        "flex h-full flex-col bg-surface-subtle/55",
+        "flex h-full flex-col bg-surface/70",
         className,
       )}
     >
-      <div className="flex flex-col gap-3 border-b border-border-subtle p-4">
+      <div className="flex flex-col gap-2.5 p-3.5">
         <Button
           type="button"
           variant="primary"
           size="sm"
           onClick={onNewChat}
-          className="w-full cursor-pointer justify-center"
+          className="w-full cursor-pointer justify-center rounded-lg"
         >
           <PlusIcon className="size-4" />
-          New Chat
+          <span>New Chat</span>
         </Button>
 
         <div className="relative flex items-center">
@@ -107,17 +107,17 @@ export function ConversationSidebar({
           <input
             type="search"
             aria-label="Search conversations"
-            placeholder="Search conversations..."
+            placeholder="Search chats..."
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
-            className="min-h-9 w-full rounded-md border border-border bg-surface-elevated py-1.5 ps-8 pe-8 text-caption text-ink placeholder:text-ink-subtle/80 focus-visible:border-ring"
+            className="min-h-8.5 w-full rounded-lg border border-border-subtle bg-surface-elevated py-1.5 ps-8 pe-8 text-caption text-ink placeholder:text-ink-subtle/75 focus-visible:border-border-strong focus-visible:outline-none"
           />
           {searchQuery.length > 0 ? (
             <button
               type="button"
               aria-label="Clear conversation search"
               onClick={() => onSearchChange("")}
-              className="absolute end-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-xs text-ink-subtle hover:bg-surface-subtle hover:text-primary"
+              className="absolute end-1.5 inline-flex size-5.5 cursor-pointer items-center justify-center rounded-xs text-ink-subtle hover:bg-blush/40 hover:text-primary"
             >
               <CloseIcon className="size-3" />
             </button>
@@ -125,13 +125,13 @@ export function ConversationSidebar({
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
-        <p className="px-2 pb-1 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-subtle">
-          Recent Conversations
+      <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-2.5 pb-3">
+        <p className="px-2 pb-1 pt-1 font-mono text-[0.625rem] uppercase tracking-[0.09em] text-ink-subtle">
+          Recent
         </p>
 
         {visibleConversations.length > 0 ? (
-          <ul aria-label="Recent conversations" className="flex flex-col gap-1">
+          <ul aria-label="Recent conversations" className="flex flex-col gap-0.5">
             {visibleConversations.map((conv) => {
               const isActive = conv.id === activeId;
               const isEditing = conv.id === editingId;
@@ -141,14 +141,14 @@ export function ConversationSidebar({
                 <li
                   key={conv.id}
                   className={cn(
-                    "group rounded-sm border-s-2 transition-colors duration-[var(--duration-fast)]",
+                    "group rounded-lg transition-colors duration-[var(--duration-fast)]",
                     isActive
-                      ? "border-primary bg-blush/75 text-primary"
-                      : "border-transparent hover:bg-surface-elevated/90",
+                      ? "bg-blush/65 text-primary"
+                      : "hover:bg-blush/25",
                   )}
                 >
                   {isEditing ? (
-                    <div className="flex items-center gap-1.5 px-2 py-2">
+                    <div className="flex items-center gap-1 px-2 py-1.5">
                       <input
                         type="text"
                         aria-label="Rename conversation"
@@ -156,15 +156,15 @@ export function ConversationSidebar({
                         value={editingValue}
                         onChange={(event) => setEditingValue(event.target.value)}
                         onKeyDown={(event) => handleRenameKeyDown(event, conv.id)}
-                        className="min-h-8 min-w-0 flex-1 rounded-xs border border-border-strong bg-surface-elevated px-2 py-1 text-caption text-ink focus-visible:border-ring"
+                        className="min-h-7.5 min-w-0 flex-1 rounded-xs border border-border-strong bg-surface-elevated px-2 py-1 text-caption text-ink focus-visible:outline-none"
                       />
                       <button
                         type="button"
                         aria-label="Save conversation name"
                         onClick={() => commitRename(conv.id)}
-                        className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-xs bg-primary text-on-primary hover:bg-primary-hover"
+                        className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-xs bg-primary text-on-primary hover:bg-primary-hover"
                       >
-                        <CheckIcon className="size-3.5" />
+                        <CheckIcon className="size-3" />
                       </button>
                       <button
                         type="button"
@@ -173,14 +173,14 @@ export function ConversationSidebar({
                           setEditingId(null);
                           setEditingValue("");
                         }}
-                        className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-xs text-ink-subtle hover:bg-surface-subtle hover:text-primary"
+                        className="inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-xs text-ink-subtle hover:bg-surface-subtle hover:text-primary"
                       >
-                        <CloseIcon className="size-3.5" />
+                        <CloseIcon className="size-3" />
                       </button>
                     </div>
                   ) : isConfirmingDelete ? (
-                    <div className="flex flex-col gap-2 px-2.5 py-2">
-                      <p className="text-caption text-error">
+                    <div className="flex flex-col gap-1.5 px-2.5 py-2">
+                      <p className="text-caption font-medium text-error">
                         Delete this chat?
                       </p>
                       <div className="flex items-center gap-1.5">
@@ -190,21 +190,21 @@ export function ConversationSidebar({
                             setPendingDeleteId(null);
                             onDelete(conv.id);
                           }}
-                          className="cursor-pointer rounded-xs bg-error px-2.5 py-1 text-[0.6875rem] font-medium text-on-primary hover:bg-error/90"
+                          className="cursor-pointer rounded-xs bg-error px-2 py-0.5 text-[0.6875rem] font-medium text-on-primary hover:bg-error/90"
                         >
                           Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => setPendingDeleteId(null)}
-                          className="cursor-pointer rounded-xs border border-border bg-surface-elevated px-2.5 py-1 text-[0.6875rem] text-ink-muted hover:text-primary"
+                          className="cursor-pointer rounded-xs border border-border bg-surface-elevated px-2 py-0.5 text-[0.6875rem] text-ink-muted hover:text-primary"
                         >
                           Cancel
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-start justify-between gap-1 px-2.5 py-2">
+                    <div className="flex items-center justify-between gap-1 px-2.5 py-2">
                       <button
                         type="button"
                         onClick={() => onSelect(conv.id)}
@@ -221,9 +221,8 @@ export function ConversationSidebar({
                         >
                           {conv.title}
                         </p>
-                        <p className="mt-0.5 font-mono text-[0.6875rem] text-ink-subtle">
-                          {conv.updatedLabel} &middot; {conv.messages.length}{" "}
-                          {conv.messages.length === 1 ? "msg" : "msgs"}
+                        <p className="mt-0.5 font-mono text-[0.625rem] text-ink-subtle">
+                          {conv.updatedLabel}
                         </p>
                       </button>
 
@@ -264,17 +263,17 @@ export function ConversationSidebar({
             })}
           </ul>
         ) : (
-          <p className="px-2 py-6 text-center text-caption text-ink-subtle">
+          <p className="px-3 py-8 text-center text-caption leading-relaxed text-ink-subtle">
             {normalized
-              ? "No matching conversations."
-              : "No conversations yet. Start a new chat above."}
+              ? "No conversations match your search."
+              : "Your study conversations will appear here."}
           </p>
         )}
       </div>
 
-      <div className="border-t border-border-subtle px-4 py-3">
-        <p className="font-mono text-[0.6875rem] leading-relaxed text-ink-subtle">
-          Conversations are saved locally in this browser.
+      <div className="border-t border-border-subtle px-4 py-2.5">
+        <p className="font-mono text-[0.625rem] text-ink-subtle">
+          Saved locally in this browser
         </p>
       </div>
     </div>
