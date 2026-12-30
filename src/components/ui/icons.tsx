@@ -263,21 +263,6 @@ export function NavGlyph({
           <path d="M8.5 13.5L7 21l5-2.5L17 21l-1.5-7.5" />
         </svg>
       );
-    case "leaderboard":
-      return (
-        <svg {...baseProps(props)}>
-          <rect x="3" y="12" width="5" height="8" rx="1" />
-          <rect x="9.5" y="6" width="5" height="14" rx="1" />
-          <rect x="16" y="10" width="5" height="10" rx="1" />
-        </svg>
-      );
-    case "profile":
-      return (
-        <svg {...baseProps(props)}>
-          <circle cx="12" cy="8" r="3.5" />
-          <path d="M5 20a7 7 0 0 1 14 0" />
-        </svg>
-      );
     case "settings":
       return (
         <svg {...baseProps(props)}>

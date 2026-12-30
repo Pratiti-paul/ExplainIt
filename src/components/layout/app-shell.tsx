@@ -57,8 +57,6 @@ function SidebarContent({
               item.icon ? <NavGlyph name={item.icon} className="size-4" /> : undefined
             }
             active={isNavItemActive(pathname, item.href)}
-            disabled={!item.available}
-            badge={item.available ? undefined : "Soon"}
             onNavigate={onNavigate}
           />
         ))}

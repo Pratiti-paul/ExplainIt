@@ -6,8 +6,6 @@ export type IconName =
   | "debug"
   | "thinktank"
   | "recognition"
-  | "leaderboard"
-  | "profile"
   | "settings";
 
 export interface NavLinkItem {
@@ -69,34 +67,6 @@ export const APP_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
     href: "/ai-help",
     icon: "ai-help",
     available: true,
-  },
-  {
-    id: "debug-together",
-    label: "DebugTogether",
-    href: "/debug-together",
-    icon: "debug",
-    available: false,
-  },
-  {
-    id: "thinktank",
-    label: "ThinkTank",
-    href: "/thinktank",
-    icon: "thinktank",
-    available: false,
-  },
-  {
-    id: "leaderboard",
-    label: "Leaderboard",
-    href: "/leaderboard",
-    icon: "leaderboard",
-    available: false,
-  },
-  {
-    id: "profile",
-    label: "My Profile",
-    href: "/profile",
-    icon: "profile",
-    available: false,
   },
   {
     id: "settings",
