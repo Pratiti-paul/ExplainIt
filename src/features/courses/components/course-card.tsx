@@ -8,11 +8,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui";
-import type { SampleCourse } from "../types";
+import type { CourseSummary } from "../types";
 import { CourseCover } from "./course-cover";
 
 export interface CourseCardProps {
-  course: SampleCourse;
+  course: CourseSummary;
 }
 
 export function CourseCard({ course }: CourseCardProps) {
@@ -26,6 +26,7 @@ export function CourseCard({ course }: CourseCardProps) {
           tone={course.coverTone}
           code={course.coverCode}
           title={course.title}
+          thumbnail={course.thumbnail}
         />
       </Link>
 
@@ -54,9 +55,14 @@ export function CourseCard({ course }: CourseCardProps) {
       <CardContent className="px-5 py-2">
         <p className="text-caption font-medium text-ink-heading">
           {course.instructor.name}
+          <span className="ms-1.5 font-mono text-[0.6875rem] font-normal text-ink-subtle">
+            @{course.instructor.username}
+          </span>
         </p>
         <p className="mt-0.5 font-mono text-[0.6875rem] text-ink-subtle">
-          {course.lessonCount} lessons &middot; {course.durationLabel}
+          {course.lessonCount}{" "}
+          {course.lessonCount === 1 ? "lesson" : "lessons"} &middot;{" "}
+          {course.estimatedDuration}
         </p>
       </CardContent>
 

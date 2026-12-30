@@ -22,7 +22,10 @@ function getPrismaClient(): PrismaClient {
     "questionVote" in existing &&
     "answerVote" in existing &&
     "community" in existing &&
-    "communityMember" in existing
+    "communityMember" in existing &&
+    "course" in existing &&
+    "courseModule" in existing &&
+    "lesson" in existing
   ) {
     return existing;
   }

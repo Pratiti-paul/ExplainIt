@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { ArrowRightIcon, Badge, buttonVariants } from "@/components/ui";
-import type { SampleCourse } from "../types";
+import type { CourseSummary } from "../types";
 import { CourseCover } from "./course-cover";
 
 export interface FeaturedCourseProps {
-  course: SampleCourse;
+  course: CourseSummary;
 }
 
 export function FeaturedCourse({ course }: FeaturedCourseProps) {
@@ -19,6 +19,7 @@ export function FeaturedCourse({ course }: FeaturedCourseProps) {
             tone={course.coverTone}
             code={course.coverCode}
             title={course.title}
+            thumbnail={course.thumbnail}
             size="featured"
             className="h-full"
           />
@@ -26,7 +27,10 @@ export function FeaturedCourse({ course }: FeaturedCourseProps) {
 
         <div className="flex flex-col justify-center gap-4 px-5 pb-6 pt-2 sm:px-7 sm:pb-7 lg:px-8 lg:py-8">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="primary" className="font-mono uppercase tracking-[0.05em]">
+            <Badge
+              variant="primary"
+              className="font-mono uppercase tracking-[0.05em]"
+            >
               Featured Course
             </Badge>
             <Badge variant="blush">{course.category}</Badge>
@@ -47,15 +51,21 @@ export function FeaturedCourse({ course }: FeaturedCourseProps) {
               <dt className="sr-only">Instructor</dt>
               <dd className="font-medium text-ink-heading">
                 {course.instructor.name}
+                <span className="ms-1.5 font-mono text-[0.6875rem] font-normal text-ink-subtle">
+                  @{course.instructor.username}
+                </span>
               </dd>
             </div>
             <div className="font-mono">
               <dt className="sr-only">Lessons</dt>
-              <dd>{course.lessonCount} lessons</dd>
+              <dd>
+                {course.lessonCount}{" "}
+                {course.lessonCount === 1 ? "lesson" : "lessons"}
+              </dd>
             </div>
             <div className="font-mono">
               <dt className="sr-only">Estimated duration</dt>
-              <dd>{course.durationLabel}</dd>
+              <dd>{course.estimatedDuration}</dd>
             </div>
           </dl>
 
@@ -70,9 +80,6 @@ export function FeaturedCourse({ course }: FeaturedCourseProps) {
               <span>View Course</span>
               <ArrowRightIcon className="size-4" />
             </Link>
-            <span className="font-mono text-[0.6875rem] text-ink-subtle">
-              Sample preview curriculum
-            </span>
           </div>
         </div>
       </div>

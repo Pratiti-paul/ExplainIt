@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "prisma:generate": "prisma generate",
-    "prisma:validate": "prisma validate"
+    "prisma:validate": "prisma validate",
+    "db:seed:courses": "node --env-file-if-exists=.env prisma/seed-courses.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

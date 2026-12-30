@@ -87,7 +87,11 @@ export function AppShell({ user, children }: AppShellProps) {
   );
   const pageTitle =
     activeItem?.label ??
-    (isNavItemActive(pathname, "/settings") ? "Settings" : "Dashboard");
+    (isNavItemActive(pathname, "/instructor/courses")
+      ? "Instructor Courses"
+      : isNavItemActive(pathname, "/settings")
+        ? "Settings"
+        : "Dashboard");
 
   function openDrawer() {
     const dialog = drawerRef.current;

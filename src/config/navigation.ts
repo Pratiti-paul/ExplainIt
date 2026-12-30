@@ -49,17 +49,17 @@ export const APP_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
     available: true,
   },
   {
-    id: "ask-and-answer",
-    label: "Ask & Answer",
-    href: "/questions",
-    icon: "questions",
-    available: true,
-  },
-  {
     id: "courses",
     label: "Courses",
     href: "/courses",
     icon: "courses",
+    available: true,
+  },
+  {
+    id: "ask-and-answer",
+    label: "Ask & Answer",
+    href: "/questions",
+    icon: "questions",
     available: true,
   },
   {
