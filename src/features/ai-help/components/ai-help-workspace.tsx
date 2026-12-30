@@ -7,18 +7,15 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { SectionHeading } from "@/components/common";
 import {
-  ArrowRightIcon,
+  ArrowUpIcon,
   Badge,
   Button,
   CloseIcon,
-  MenuIcon,
+  HistoryIcon,
   NavGlyph,
   PlusIcon,
-  SendIcon,
 } from "@/components/ui";
-import { cn } from "@/lib/cn";
 import {
   buildPlaceholderAiResponse,
   INITIAL_MOCK_CONVERSATIONS,
@@ -55,7 +52,7 @@ export function AiHelpWorkspace() {
   const [searchQuery, setSearchQuery] = useState("");
   const [draft, setDraft] = useState("");
   const [isResponding, setIsResponding] = useState(false);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const drawerRef = useRef<HTMLDialogElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -75,35 +72,80 @@ export function AiHelpWorkspace() {
   }, []);
 
   useEffect(() => {
+    if (!activeConversation) return;
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [activeConversation?.messages.length, isResponding]);
+  }, [activeConversation, activeConversation?.messages.length, isResponding]);
 
-  function openMobileDrawer() {
+  // Auto-size textarea smoothly within a comfortable max height
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 176)}px`;
+  }, [draft]);
+
+  // Light-dismiss fallback for browsers without native <dialog closedby="any">
+  useEffect(() => {
+    const dialog = drawerRef.current;
+    if (!dialog) return;
+
+    let pressedOutside = false;
+    function isOutside(event: PointerEvent): boolean {
+      if (!dialog) return false;
+      const rect = dialog.getBoundingClientRect();
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      pressedOutside = isOutside(event);
+    }
+
+    function handlePointerUp(event: PointerEvent) {
+      if (pressedOutside && isOutside(event)) {
+        dialog?.close();
+      }
+      pressedOutside = false;
+    }
+
+    dialog.addEventListener("pointerdown", handlePointerDown);
+    dialog.addEventListener("pointerup", handlePointerUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", handlePointerDown);
+      dialog.removeEventListener("pointerup", handlePointerUp);
+    };
+  }, []);
+
+  function openHistoryDrawer() {
     const dialog = drawerRef.current;
     if (dialog && !dialog.open) {
       dialog.showModal();
-      setMobileDrawerOpen(true);
+      setDrawerOpen(true);
     }
   }
 
-  function closeMobileDrawer() {
+  function closeHistoryDrawer() {
     const dialog = drawerRef.current;
     if (dialog && dialog.open) {
       dialog.close();
     }
-    setMobileDrawerOpen(false);
+    setDrawerOpen(false);
   }
 
   function handleNewChat() {
     setActiveId(null);
     setDraft("");
-    closeMobileDrawer();
+    closeHistoryDrawer();
     window.setTimeout(() => composerRef.current?.focus(), 20);
   }
 
   function handleSelectConversation(id: string) {
     setActiveId(id);
-    closeMobileDrawer();
+    closeHistoryDrawer();
   }
 
   function handleRenameConversation(id: string, title: string) {
@@ -205,46 +247,31 @@ export function AiHelpWorkspace() {
   const hasMessages = Boolean(
     activeConversation && activeConversation.messages.length > 0,
   );
+  const canSend = !isResponding && draft.trim().length > 0;
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Page Heading */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <SectionHeading
-          as="h1"
-          title="AI Help"
-          description="Your personal learning companion."
-        />
-        <Badge
-          variant="outline"
-          className="self-start font-mono text-[0.6875rem] sm:self-auto"
-        >
-          Preview &middot; Mock Responses
-        </Badge>
-      </div>
-
-      {/* Mobile conversation drawer */}
+    <div className="flex min-h-[calc(100dvh-7.5rem)] w-full flex-col lg:min-h-[calc(100dvh-8.5rem)]">
+      {/* Collapsible slide-over conversation history drawer (all viewports) */}
       <dialog
         ref={drawerRef}
-        aria-label="AI Help conversations"
-        onClose={() => setMobileDrawerOpen(false)}
-        onClick={(event) => {
-          if (event.target === drawerRef.current) {
-            closeMobileDrawer();
-          }
-        }}
-        className="m-0 h-dvh max-h-none w-80 max-w-[85dvw] border-0 border-e border-border bg-surface-elevated p-0 shadow-popover backdrop:bg-ink/35 backdrop:backdrop-blur-[2px]"
+        id="ai-help-history-drawer"
+        aria-label="Conversation history"
+        onClose={() => setDrawerOpen(false)}
+        className="m-0 ms-auto h-dvh max-h-none w-80 max-w-[90dvw] border-0 border-s border-border bg-surface-elevated p-0 text-ink shadow-popover backdrop:bg-ink/30 backdrop:backdrop-blur-[2px] sm:w-96"
       >
         <div className="flex h-full flex-col">
-          <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
-            <span className="font-display text-display-sm font-bold text-ink-heading">
-              Conversations
-            </span>
+          <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3.5">
+            <div className="flex items-center gap-2">
+              <HistoryIcon className="size-4 text-primary" />
+              <span className="font-display text-display-sm font-bold text-ink-heading">
+                History
+              </span>
+            </div>
             <button
               type="button"
-              aria-label="Close conversations drawer"
-              onClick={closeMobileDrawer}
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-ink-muted hover:bg-surface-subtle hover:text-primary"
+              aria-label="Close conversation history"
+              onClick={closeHistoryDrawer}
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm text-ink-muted transition-colors hover:bg-surface-subtle hover:text-primary"
             >
               <CloseIcon className="size-4" />
             </button>
@@ -263,250 +290,228 @@ export function AiHelpWorkspace() {
         </div>
       </dialog>
 
-      {/* Main Two-Column Academic Workspace */}
-      <div className="flex min-h-[38rem] flex-col overflow-hidden rounded-card border border-border bg-surface-elevated shadow-card lg:h-[calc(100dvh-13.5rem)] lg:flex-row">
-        {/* Desktop conversation sidebar */}
-        <aside
-          aria-label="Conversation history"
-          className="hidden w-72 shrink-0 border-e border-border-subtle lg:block"
-        >
-          <ConversationSidebar
-            conversations={conversations}
-            activeId={activeId}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            onSelect={handleSelectConversation}
-            onNewChat={handleNewChat}
-            onRename={handleRenameConversation}
-            onDelete={handleDeleteConversation}
-          />
-        </aside>
+      {/* Minimal top chat toolbar */}
+      <header className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            aria-label="Open conversation history"
+            aria-expanded={drawerOpen}
+            aria-controls="ai-help-history-drawer"
+            onClick={openHistoryDrawer}
+            title="Conversation history"
+            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface-elevated text-ink-muted transition-colors duration-[var(--duration-fast)] hover:border-border-strong hover:bg-blush/40 hover:text-primary"
+          >
+            <HistoryIcon className="size-4" />
+          </button>
 
-        {/* Central Chat Panel */}
-        <section
-          aria-label="AI Help conversation workspace"
-          className="flex min-w-0 flex-1 flex-col bg-surface-elevated"
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-display text-display-sm font-bold text-ink-heading">
+              {activeConversation ? activeConversation.title : "AI Help"}
+            </span>
+            <Badge
+              variant="outline"
+              className="hidden shrink-0 font-mono text-[0.625rem] sm:inline-flex"
+            >
+              Preview
+            </Badge>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleNewChat}
+          className="shrink-0 cursor-pointer"
         >
-          {/* Compact chat toolbar */}
-          <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-surface/65 px-4 py-3 sm:px-6">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <button
-                type="button"
-                aria-label="Open conversations"
-                aria-expanded={mobileDrawerOpen}
-                onClick={openMobileDrawer}
-                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-border bg-surface-elevated text-primary hover:bg-surface-subtle lg:hidden"
-              >
-                <MenuIcon className="size-4" />
-              </button>
+          <PlusIcon className="size-3.5" />
+          <span>New Chat</span>
+        </Button>
+      </header>
+
+      {/* Main spacious content column */}
+      <div className="flex flex-1 flex-col">
+        {!hasMessages ? (
+          /* Centered welcome experience */
+          <div className="mx-auto flex w-full max-w-[850px] flex-1 flex-col items-center justify-center px-1 py-10 sm:py-14">
+            <div className="flex flex-col items-center text-center">
               <span
                 aria-hidden="true"
-                className="hidden size-8 shrink-0 items-center justify-center rounded-pill border border-border bg-blush/70 text-primary sm:inline-flex"
+                className="mb-5 inline-flex size-12 items-center justify-center rounded-pill border border-border bg-blush/65 text-primary"
               >
-                <NavGlyph name="ai-help" className="size-4" />
+                <NavGlyph name="ai-help" className="size-5" />
               </span>
-              <div className="min-w-0">
-                <p className="truncate font-display text-[1.0625rem] font-bold leading-tight text-ink-heading">
-                  {activeConversation ? activeConversation.title : "New Study Session"}
-                </p>
-                <p className="font-mono text-[0.6875rem] text-ink-subtle">
-                  {activeConversation
-                    ? `${activeConversation.messages.length} ${
-                        activeConversation.messages.length === 1
-                          ? "message"
-                          : "messages"
-                      }`
-                    : "Choose a prompt or ask anything below"}
-                </p>
-              </div>
+
+              <h1 className="font-display text-display-lg font-bold tracking-tight text-ink-heading">
+                What would you like to learn today?
+              </h1>
+              <p className="mt-3 max-w-xl text-body text-ink-muted">
+                Ask questions, explore concepts, debug code, or challenge your
+                understanding.
+              </p>
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleNewChat}
-              className="shrink-0 cursor-pointer lg:hidden"
-            >
-              <PlusIcon className="size-3.5" />
-              New Chat
-            </Button>
-          </div>
-
-          {/* Scrollable Message Thread / Welcome Intro */}
-          <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
-            {!hasMessages ? (
-              <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-8 py-4 text-center">
-                <div className="flex flex-col items-center gap-3">
+            {/* 4 compact editorial prompt cards */}
+            <div className="mt-10 grid w-full max-w-2xl gap-3 sm:grid-cols-2">
+              {SUGGESTED_PROMPTS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={isResponding}
+                  onClick={() => sendPrompt(item.prompt)}
+                  className="group flex cursor-pointer items-start gap-3.5 rounded-xl border border-border bg-surface-elevated p-4 text-start transition-all duration-[var(--duration-fast)] hover:border-border-strong hover:bg-blush/20 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                >
                   <span
                     aria-hidden="true"
-                    className="inline-flex size-14 items-center justify-center rounded-card border border-border bg-blush/70 text-primary shadow-xs"
+                    className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-blush/55 text-primary transition-colors group-hover:bg-blush"
                   >
-                    <NavGlyph name="ai-help" className="size-6" />
+                    <NavGlyph name={item.icon} className="size-4" />
                   </span>
-                  <h2 className="font-display text-display-md font-bold text-ink-heading">
-                    Work through ideas step by step
-                  </h2>
-                  <p className="max-w-lg text-body-sm leading-relaxed text-ink-muted">
-                    Ask ExplainIt&apos;s AI study companion to unpack challenging
-                    concepts, trace stubborn bugs, structure derivations, or quiz
-                    your understanding—built for clarity rather than shortcuts.
-                  </p>
-                </div>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-display text-[1.0625rem] font-bold leading-snug text-ink-heading group-hover:text-secondary">
+                      {item.title}
+                    </span>
+                    <span className="mt-0.5 block text-caption leading-relaxed text-ink-muted">
+                      {item.description}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          /* Centered conversation reading column (~850px max width) */
+          <div className="mx-auto flex w-full max-w-[850px] flex-1 flex-col gap-7 px-1 pb-10 pt-8">
+            {activeConversation?.messages.map((message) => {
+              const isUser = message.role === "user";
 
-                {/* 4 Suggested Prompt Cards */}
-                <div className="grid w-full gap-3 text-start sm:grid-cols-2">
-                  {SUGGESTED_PROMPTS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      disabled={isResponding}
-                      onClick={() => sendPrompt(item.prompt)}
-                      className="group flex cursor-pointer flex-col gap-2 rounded-card border border-border bg-surface p-4 shadow-xs transition-all duration-[var(--duration-fast)] hover:border-border-strong hover:bg-blush/25 hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
-                    >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <span className="rounded-pill border border-border-subtle bg-blush/65 px-2.5 py-0.5 font-mono text-[0.6875rem] text-primary">
-                          {item.tag}
-                        </span>
-                        <ArrowRightIcon className="size-3.5 text-ink-subtle transition-transform duration-[var(--duration-fast)] group-hover:translate-x-0.5 group-hover:text-primary" />
-                      </div>
-                      <p className="font-display text-[1.0625rem] font-bold leading-snug text-ink-heading group-hover:text-secondary">
-                        {item.title}
-                      </p>
-                      <p className="text-caption leading-relaxed text-ink-muted">
-                        {item.description}
-                      </p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-                {activeConversation?.messages.map((message) => {
-                  const isUser = message.role === "user";
-
-                  return (
-                    <article
-                      key={message.id}
-                      className={cn(
-                        "flex flex-col gap-2",
-                        isUser ? "items-end" : "items-start",
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "flex items-center gap-2 px-1 font-mono text-[0.6875rem] text-ink-subtle",
-                          isUser ? "flex-row-reverse" : "flex-row",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "font-medium",
-                            isUser ? "text-secondary" : "text-primary",
-                          )}
-                        >
-                          {isUser ? "You" : "AI Help"}
-                        </span>
-                        <span aria-hidden="true">&middot;</span>
-                        <span>{message.timestampLabel}</span>
-                        {!isUser && message.isPlaceholder ? (
-                          <>
-                            <span aria-hidden="true">&middot;</span>
-                            <span>Preview</span>
-                          </>
-                        ) : null}
-                      </div>
-
-                      <div
-                        className={cn(
-                          "w-full rounded-card border p-4 sm:p-5",
-                          isUser
-                            ? "max-w-[85%] border-border-strong/50 bg-blush/55 text-ink shadow-xs"
-                            : "border-border bg-surface text-ink shadow-xs",
-                        )}
-                      >
-                        {isUser ? (
-                          <p className="whitespace-pre-wrap break-words text-body-sm leading-relaxed text-ink">
-                            {message.content}
-                          </p>
-                        ) : (
-                          <FormattedMessage content={message.content} />
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-
-                {isResponding ? (
+              if (isUser) {
+                return (
                   <article
-                    role="status"
-                    aria-live="polite"
-                    className="flex flex-col items-start gap-2"
+                    key={message.id}
+                    className="flex flex-col items-end gap-1.5"
                   >
                     <div className="flex items-center gap-2 px-1 font-mono text-[0.6875rem] text-ink-subtle">
-                      <span className="font-medium text-primary">AI Help</span>
+                      <span>{message.timestampLabel}</span>
                       <span aria-hidden="true">&middot;</span>
-                      <span>Thinking...</span>
+                      <span className="font-medium text-secondary">You</span>
                     </div>
-                    <div className="flex items-center gap-3 rounded-card border border-border bg-surface px-5 py-4 shadow-xs">
-                      <span className="flex items-center gap-1.5" aria-hidden="true">
-                        <span className="size-2 animate-pulse rounded-pill bg-primary/70" />
-                        <span className="size-2 animate-pulse rounded-pill bg-secondary/70 [animation-delay:150ms]" />
-                        <span className="size-2 animate-pulse rounded-pill bg-tertiary/80 [animation-delay:300ms]" />
-                      </span>
-                      <span className="text-body-sm text-ink-muted">
-                        Drafting a structured explanation...
-                      </span>
+                    <div className="max-w-[85%] rounded-2xl rounded-ee-sm border border-border-strong/35 bg-blush/55 px-4 py-3 text-body-sm leading-relaxed text-ink sm:max-w-[78%] sm:px-5 sm:py-3.5">
+                      <p className="whitespace-pre-wrap break-words">
+                        {message.content}
+                      </p>
                     </div>
                   </article>
-                ) : null}
+                );
+              }
 
-                <div ref={messagesEndRef} />
-              </div>
-            )}
-          </div>
-
-          {/* Multiline Composer */}
-          <div className="border-t border-border-subtle bg-surface/75 p-4 sm:px-6">
-            <form
-              onSubmit={handleSubmit}
-              className="mx-auto flex w-full max-w-3xl flex-col gap-2"
-            >
-              <label htmlFor="ai-help-composer" className="sr-only">
-                Message AI Help
-              </label>
-              <div className="flex items-end gap-2.5 rounded-lg border border-border bg-surface-elevated p-2 shadow-xs transition-colors focus-within:border-ring hover:border-border-strong">
-                <textarea
-                  ref={composerRef}
-                  id="ai-help-composer"
-                  rows={2}
-                  disabled={isResponding}
-                  placeholder="Ask a question, paste a code snippet, or describe what feels confusing..."
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={handleComposerKeyDown}
-                  className="max-h-40 min-h-12 flex-1 resize-y bg-transparent px-2.5 py-2 text-body-sm leading-relaxed text-ink placeholder:text-ink-subtle/80 focus-visible:outline-none disabled:opacity-60"
-                />
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  disabled={isResponding || draft.trim().length === 0}
-                  aria-label="Send message"
-                  className="shrink-0 cursor-pointer"
+              /* AI response styled as an open editorial explanation (not a bubble) */
+              return (
+                <article
+                  key={message.id}
+                  className="flex flex-col gap-3 border-b border-border-subtle pb-7 last:border-b-0 last:pb-0"
                 >
-                  <SendIcon className="size-4" />
-                  <span className="hidden sm:inline">
-                    {isResponding ? "Thinking..." : "Send"}
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-pill bg-blush/70 text-primary"
+                    >
+                      <NavGlyph name="ai-help" className="size-3.5" />
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-[0.6875rem] text-ink-subtle">
+                      <span className="font-medium text-primary">AI Help</span>
+                      <span aria-hidden="true">&middot;</span>
+                      <span>{message.timestampLabel}</span>
+                      {message.isPlaceholder ? (
+                        <>
+                          <span aria-hidden="true">&middot;</span>
+                          <span>Preview response</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="ps-0 sm:ps-9">
+                    <FormattedMessage content={message.content} />
+                  </div>
+                </article>
+              );
+            })}
+
+            {isResponding ? (
+              <article
+                role="status"
+                aria-live="polite"
+                className="flex flex-col gap-3"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-7 shrink-0 items-center justify-center rounded-pill bg-blush/70 text-primary"
+                  >
+                    <NavGlyph name="ai-help" className="size-3.5" />
                   </span>
-                </Button>
-              </div>
-              <p className="px-1 font-mono text-[0.6875rem] text-ink-subtle">
-                Enter to send &middot; Shift + Enter for new line
-              </p>
-            </form>
+                  <span className="font-mono text-[0.6875rem] font-medium text-primary">
+                    AI Help
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 ps-0 sm:ps-9">
+                  <span
+                    className="flex items-center gap-1.5"
+                    aria-hidden="true"
+                  >
+                    <span className="size-1.5 animate-pulse rounded-pill bg-primary/70" />
+                    <span className="size-1.5 animate-pulse rounded-pill bg-secondary/70 [animation-delay:150ms]" />
+                    <span className="size-1.5 animate-pulse rounded-pill bg-tertiary/80 [animation-delay:300ms]" />
+                  </span>
+                  <span className="text-body-sm text-ink-muted">
+                    Drafting an explanation...
+                  </span>
+                </div>
+              </article>
+            ) : null}
+
+            <div ref={messagesEndRef} className="h-4" />
           </div>
-        </section>
+        )}
+      </div>
+
+      {/* Floating centered message composer */}
+      <div className="sticky bottom-0 z-10 mt-auto w-full bg-gradient-to-t from-surface via-surface/95 to-transparent pb-1 pt-4">
+        <form
+          onSubmit={handleSubmit}
+          className="mx-auto flex w-full max-w-[850px] flex-col gap-2"
+        >
+          <label htmlFor="ai-help-composer" className="sr-only">
+            Message AI Help
+          </label>
+          <div className="flex items-end gap-2 rounded-2xl border border-border bg-surface-elevated p-2 ps-4 shadow-card transition-all duration-[var(--duration-fast)] focus-within:border-border-strong focus-within:shadow-card-hover hover:border-border-strong/80">
+            <textarea
+              ref={composerRef}
+              id="ai-help-composer"
+              rows={1}
+              disabled={isResponding}
+              placeholder="Ask a question, paste code, or describe what you're learning..."
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={handleComposerKeyDown}
+              className="max-h-44 min-h-10 flex-1 resize-none bg-transparent py-2 text-body-sm leading-relaxed text-ink placeholder:text-ink-subtle/80 focus-visible:outline-none disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={!canSend}
+              aria-label="Send message"
+              title={isResponding ? "Generating response..." : "Send message"}
+              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-on-primary shadow-xs transition-colors duration-[var(--duration-fast)] hover:bg-primary-hover active:bg-primary-active disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ArrowUpIcon className="size-4" />
+            </button>
+          </div>
+          <p className="text-center font-mono text-[0.6875rem] text-ink-subtle">
+            Enter to send &middot; Shift + Enter for new line
+          </p>
+        </form>
       </div>
     </div>
   );

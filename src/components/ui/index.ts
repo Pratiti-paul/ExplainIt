@@ -30,6 +30,7 @@ export {
   CopyIcon,
   EyeIcon,
   EyeOffIcon,
+  HistoryIcon,
   LogOutIcon,
   MenuIcon,
   MessageSquareIcon,

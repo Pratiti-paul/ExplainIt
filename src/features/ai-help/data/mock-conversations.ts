@@ -6,36 +6,36 @@ import type { AiConversation, SuggestedPrompt } from "../types.ts";
  */
 export const SUGGESTED_PROMPTS: readonly SuggestedPrompt[] = [
   {
-    id: "explain-concept",
-    title: "Explain a difficult concept.",
-    description: "Break down a complex idea with intuition and clear analogies.",
+    id: "understand-concept",
+    title: "Understand a concept",
+    description: "Explain a difficult topic in simple terms.",
     prompt:
       "Explain how recursion and the call stack work using a simple mental model and a short example.",
-    tag: "Concept",
+    icon: "thinktank",
   },
   {
     id: "debug-code",
-    title: "Help me debug my code.",
-    description: "Trace unexpected behavior step by step to find the root cause.",
+    title: "Debug my code",
+    description: "Help me identify and fix coding errors.",
     prompt:
       "Help me debug why my binary search loop gets stuck on a two-element array.",
-    tag: "Debug",
+    icon: "debug",
   },
   {
-    id: "step-by-step",
-    title: "Give me a step-by-step solution.",
-    description: "Walk through a problem methodically with reasoning at each step.",
+    id: "solve-step-by-step",
+    title: "Solve step by step",
+    description: "Walk me through a problem with detailed reasoning.",
     prompt:
       "Give me a step-by-step solution for reversing a singly linked list iteratively.",
-    tag: "Walkthrough",
+    icon: "questions",
   },
   {
-    id: "quiz-me",
-    title: "Quiz me on a topic.",
-    description: "Test your understanding with targeted conceptual questions.",
+    id: "test-knowledge",
+    title: "Test my knowledge",
+    description: "Quiz me and evaluate my understanding.",
     prompt:
       "Quiz me on time complexity and Big-O notation with three short questions.",
-    tag: "Practice",
+    icon: "recognition",
   },
 ] as const;
 

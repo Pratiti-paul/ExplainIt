@@ -20,7 +20,7 @@ export interface SuggestedPrompt {
   title: string;
   description: string;
   prompt: string;
-  tag: string;
+  icon: "thinktank" | "debug" | "questions" | "recognition";
 }
 
 export type MessageBlock =

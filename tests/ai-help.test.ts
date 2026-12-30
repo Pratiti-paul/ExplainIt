@@ -83,10 +83,10 @@ describe("ai-help Phase 6A mock dataset", () => {
     assert.deepEqual(
       SUGGESTED_PROMPTS.map((item) => item.title),
       [
-        "Explain a difficult concept.",
-        "Help me debug my code.",
-        "Give me a step-by-step solution.",
-        "Quiz me on a topic.",
+        "Understand a concept",
+        "Debug my code",
+        "Solve step by step",
+        "Test my knowledge",
       ],
     );
     assert.ok(INITIAL_MOCK_CONVERSATIONS.length >= 2);
