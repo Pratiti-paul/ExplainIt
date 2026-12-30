@@ -8,8 +8,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
+  AlertCircleIcon,
   ArrowUpIcon,
-  Badge,
   Button,
   CloseIcon,
   HistoryIcon,
@@ -22,20 +22,22 @@ import {
   deleteConversationAndResolveActive,
   getBrowserStorage,
   readAiHelpState,
+  removeMessageById,
   renameConversation,
+  updateMessageContent,
   writeAiHelpState,
   type PersistedAiHelpState,
 } from "../conversation-storage";
 import {
-  buildPlaceholderAiResponse,
   INITIAL_MOCK_CONVERSATIONS,
   SUGGESTED_PROMPTS,
 } from "../data/mock-conversations";
 import type { AiMessage } from "../types";
+import { trimConversationContext } from "../validation";
 import { ConversationSidebar } from "./conversation-sidebar";
 import { FormattedMessage } from "./formatted-message";
 
-const RESPONSE_DELAY_MS = 850;
+const CHAT_ENDPOINT = "/api/ai-help/chat";
 
 function formatCurrentTime(): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -47,10 +49,41 @@ function formatCurrentTime(): string {
 let idCounter = 0;
 function nextLocalId(prefix: string): string {
   idCounter += 1;
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now()}-${idCounter}`;
+}
+
+async function readErrorMessage(response: Response): Promise<string> {
+  try {
+    const data: unknown = await response.json();
+    if (
+      data &&
+      typeof data === "object" &&
+      "error" in data &&
+      typeof data.error === "string" &&
+      data.error.trim().length > 0
+    ) {
+      return data.error;
+    }
+  } catch {
+    // Non-JSON error body; fall through to status-based fallback.
+  }
+
+  if (response.status === 401) {
+    return "Your session has expired. Please log in again to continue.";
+  }
+  if (response.status === 429) {
+    return "You've reached the temporary AI Help limit. Please wait a moment and try again.";
+  }
+  if (response.status === 503) {
+    return "AI Help is temporarily unavailable. Please check the server configuration and try again.";
+  }
+  return "Unable to generate an AI response right now. Please try again.";
 }
 
 export function AiHelpWorkspace() {
@@ -65,12 +98,18 @@ export function AiHelpWorkspace() {
   const [searchQuery, setSearchQuery] = useState("");
   const [draft, setDraft] = useState("");
   const [isResponding, setIsResponding] = useState(false);
+  const [hasFirstToken, setHasFirstToken] = useState(false);
+  const [chatError, setChatError] = useState<{
+    conversationId: string;
+    message: string;
+  } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const drawerRef = useRef<HTMLDialogElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const replyTimerRef = useRef<number | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const streamingMsgIdRef = useRef<string | null>(null);
 
   const { conversations, activeId } = chatState;
   const activeConversation = activeId
@@ -87,17 +126,17 @@ export function AiHelpWorkspace() {
     setHydrated(true);
   }, []);
 
-  // Persist every conversation, message, title, and activeId change safely.
+  // Persist completed state safely (skip mid-token transient writes when possible;
+  // final complete message always triggers this effect once streaming completes).
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || isResponding) return;
     writeAiHelpState(getBrowserStorage(), chatState);
-  }, [chatState, hydrated]);
+  }, [chatState, hydrated, isResponding]);
 
+  // Abort in-flight stream on unmount cleanly.
   useEffect(() => {
     return () => {
-      if (replyTimerRef.current !== null) {
-        window.clearTimeout(replyTimerRef.current);
-      }
+      abortControllerRef.current?.abort();
     };
   }, []);
 
@@ -171,6 +210,7 @@ export function AiHelpWorkspace() {
       createOrReuseEmptyConversation(prev, () => nextLocalId("conv")),
     );
     setDraft("");
+    setChatError(null);
     closeHistoryDrawer();
     window.setTimeout(() => composerRef.current?.focus(), 20);
   }
@@ -194,6 +234,149 @@ export function AiHelpWorkspace() {
     setChatState((prev) =>
       deleteConversationAndResolveActive(prev, id, () => nextLocalId("conv")),
     );
+    if (chatError?.conversationId === id) {
+      setChatError(null);
+    }
+  }
+
+  async function requestAiCompletion(
+    conversationId: string,
+    contextMessages: readonly AiMessage[],
+  ) {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setChatError(null);
+    setIsResponding(true);
+    setHasFirstToken(false);
+    streamingMsgIdRef.current = null;
+
+    const payloadMessages = trimConversationContext(
+      contextMessages.map((msg) => ({
+        role: msg.role,
+        content: msg.content,
+      })),
+    );
+
+    let assistantMsgId: string | null = null;
+    let accumulated = "";
+
+    try {
+      const response = await fetch(CHAT_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: payloadMessages }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        const message = await readErrorMessage(response);
+        setChatError({ conversationId, message });
+        return;
+      }
+
+      if (!response.body) {
+        setChatError({
+          conversationId,
+          message:
+            "The AI assistant returned an empty stream. Please try again.",
+        });
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunkText = decoder.decode(value, { stream: true });
+        if (!chunkText) continue;
+
+        accumulated += chunkText;
+
+        if (!assistantMsgId) {
+          assistantMsgId = nextLocalId("ai");
+          streamingMsgIdRef.current = assistantMsgId;
+          setHasFirstToken(true);
+
+          const assistantMessage: AiMessage = {
+            id: assistantMsgId,
+            role: "assistant",
+            content: accumulated,
+            timestampLabel: formatCurrentTime(),
+          };
+          const createdId = assistantMsgId;
+          setChatState((prev) =>
+            appendMessageToConversation(
+              prev,
+              conversationId,
+              assistantMessage,
+              () => conversationId,
+            ).state,
+          );
+          streamingMsgIdRef.current = createdId;
+        } else {
+          const currentMsgId = assistantMsgId;
+          const snapshot = accumulated;
+          setChatState((prev) =>
+            updateMessageContent(prev, conversationId, currentMsgId, snapshot),
+          );
+        }
+      }
+
+      // Flush remaining buffered multi-byte UTF-8 characters.
+      const trailing = decoder.decode();
+      if (trailing && assistantMsgId) {
+        accumulated += trailing;
+        const currentMsgId = assistantMsgId;
+        const snapshot = accumulated;
+        setChatState((prev) =>
+          updateMessageContent(prev, conversationId, currentMsgId, snapshot),
+        );
+      }
+
+      if (!accumulated.trim()) {
+        if (assistantMsgId) {
+          const removeId = assistantMsgId;
+          setChatState((prev) =>
+            removeMessageById(prev, conversationId, removeId),
+          );
+        }
+        setChatError({
+          conversationId,
+          message:
+            "The AI assistant returned an empty response. Please try again.",
+        });
+      }
+    } catch (error) {
+      // Remove partial/incomplete message so failed attempts are never saved as complete.
+      if (assistantMsgId) {
+        const removeId = assistantMsgId;
+        setChatState((prev) =>
+          removeMessageById(prev, conversationId, removeId),
+        );
+      }
+
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+
+      setChatError({
+        conversationId,
+        message:
+          "Connection to the AI assistant was interrupted. Please try again.",
+      });
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+      streamingMsgIdRef.current = null;
+      setHasFirstToken(false);
+      setIsResponding(false);
+    }
   }
 
   function sendPrompt(rawText: string) {
@@ -209,36 +392,36 @@ export function AiHelpWorkspace() {
     };
 
     const targetId = activeConversation?.id ?? nextLocalId("conv");
+    const nextState = appendMessageToConversation(
+      chatState,
+      targetId,
+      userMessage,
+      () => targetId,
+    ).state;
 
-    setChatState((prev) =>
-      appendMessageToConversation(prev, targetId, userMessage, () => targetId)
-        .state,
-    );
-
+    // Persist the user message immediately before contacting the API.
+    setChatState(nextState);
+    writeAiHelpState(getBrowserStorage(), nextState);
     setDraft("");
-    setIsResponding(true);
 
-    const capturedId = targetId;
-    replyTimerRef.current = window.setTimeout(() => {
-      const assistantMessage: AiMessage = {
-        id: nextLocalId("ai"),
-        role: "assistant",
-        content: buildPlaceholderAiResponse(text),
-        timestampLabel: formatCurrentTime(),
-        isPlaceholder: true,
-      };
+    const updatedConversation = nextState.conversations.find(
+      (conv) => conv.id === targetId,
+    );
+    if (updatedConversation) {
+      void requestAiCompletion(targetId, updatedConversation.messages);
+    }
+  }
 
-      setChatState((prev) =>
-        appendMessageToConversation(
-          prev,
-          capturedId,
-          assistantMessage,
-          () => capturedId,
-        ).state,
-      );
-      setIsResponding(false);
-      replyTimerRef.current = null;
-    }, RESPONSE_DELAY_MS);
+  function handleRetry() {
+    if (isResponding || !activeConversation) return;
+    if (activeConversation.messages.length === 0) return;
+
+    const lastMessage =
+      activeConversation.messages[activeConversation.messages.length - 1];
+    if (lastMessage.role !== "user") return;
+
+    // Retries strictly with the existing user message — never duplicates it.
+    void requestAiCompletion(activeConversation.id, activeConversation.messages);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -257,6 +440,17 @@ export function AiHelpWorkspace() {
     activeConversation && activeConversation.messages.length > 0,
   );
   const canSend = !isResponding && draft.trim().length > 0;
+  const activeError =
+    chatError && activeConversation && chatError.conversationId === activeConversation.id
+      ? chatError.message
+      : null;
+  const canRetry = Boolean(
+    activeError &&
+      !isResponding &&
+      activeConversation &&
+      activeConversation.messages[activeConversation.messages.length - 1]
+        ?.role === "user",
+  );
 
   return (
     <div className="flex min-h-[calc(100dvh-7.5rem)] w-full flex-col lg:min-h-[calc(100dvh-8.5rem)]">
@@ -318,12 +512,6 @@ export function AiHelpWorkspace() {
             <span className="truncate font-display text-display-sm font-bold text-ink-heading">
               {activeConversation ? activeConversation.title : "AI Help"}
             </span>
-            <Badge
-              variant="outline"
-              className="hidden shrink-0 font-mono text-[0.625rem] sm:inline-flex"
-            >
-              Preview
-            </Badge>
           </div>
         </div>
 
@@ -435,7 +623,7 @@ export function AiHelpWorkspace() {
                       {message.isPlaceholder ? (
                         <>
                           <span aria-hidden="true">&middot;</span>
-                          <span>Preview response</span>
+                          <span>Sample</span>
                         </>
                       ) : null}
                     </div>
@@ -448,7 +636,7 @@ export function AiHelpWorkspace() {
               );
             })}
 
-            {isResponding ? (
+            {isResponding && !hasFirstToken ? (
               <article
                 role="status"
                 aria-live="polite"
@@ -479,6 +667,29 @@ export function AiHelpWorkspace() {
                   </span>
                 </div>
               </article>
+            ) : null}
+
+            {activeError ? (
+              <div
+                role="alert"
+                className="flex flex-col gap-3 rounded-xl border border-error-border bg-error-soft px-4 py-3.5 text-body-sm text-error sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
+                  <p className="leading-snug">{activeError}</p>
+                </div>
+                {canRetry ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleRetry}
+                    className="shrink-0 cursor-pointer border-error-border bg-surface-elevated text-error hover:bg-surface"
+                  >
+                    Retry
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
 
             <div ref={messagesEndRef} className="h-4" />

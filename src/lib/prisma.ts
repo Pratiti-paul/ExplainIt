@@ -27,6 +27,11 @@ function getPrismaClient(): PrismaClient {
     return existing;
   }
 
+  if (globalForPrisma.prisma) {
+    // Gracefully close a replaced pre-migration dev client to avoid leaking idle sockets.
+    void globalForPrisma.prisma.$disconnect().catch(() => {});
+  }
+
   const client = createPrismaClient();
   if (process.env.NODE_ENV !== "production") {
     globalForPrisma.prisma = client;

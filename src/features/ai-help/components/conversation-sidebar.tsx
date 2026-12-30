@@ -274,8 +274,7 @@ export function ConversationSidebar({
 
       <div className="border-t border-border-subtle px-4 py-3">
         <p className="font-mono text-[0.6875rem] leading-relaxed text-ink-subtle">
-          Phase 6A preview &middot; Local state only (no database persistence
-          yet).
+          Conversations are saved locally in this browser.
         </p>
       </div>
     </div>

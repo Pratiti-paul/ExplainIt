@@ -38,24 +38,25 @@ export interface CommunitiesBrowserProps {
 }
 
 export function CommunitiesBrowser({
-  communities,
-  myCommunities,
-  totalCount,
-  hasMore,
-  page,
-  query,
-  category,
-  scope,
+  communities = [],
+  myCommunities = [],
+  totalCount = 0,
+  hasMore = false,
+  page = 1,
+  query = "",
+  category = "All",
+  scope = "all",
   loadError,
 }: CommunitiesBrowserProps) {
+  const safeQuery = typeof query === "string" ? query : "";
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [searchInput, setSearchInput] = useState(query);
+  const [searchInput, setSearchInput] = useState(safeQuery);
   const [createOpen, setCreateOpen] = useState(false);
 
   useEffect(() => {
-    setSearchInput(query);
-  }, [query]);
+    setSearchInput(safeQuery);
+  }, [safeQuery]);
 
   function navigateWith(next: {
     query?: string;
@@ -64,7 +65,7 @@ export function CommunitiesBrowser({
     page?: number;
   }) {
     const url = buildCommunitiesUrl({
-      query: next.query ?? query,
+      query: next.query ?? safeQuery,
       category: next.category ?? category,
       scope: next.scope ?? scope,
       page: next.page ?? 1,
@@ -91,7 +92,7 @@ export function CommunitiesBrowser({
 
   const showJoinedOnly = scope === "mine";
   const hasActiveFilters =
-    query.trim().length > 0 || category !== "All" || showJoinedOnly;
+    safeQuery.trim().length > 0 || category !== "All" || showJoinedOnly;
 
   return (
     <div className="flex flex-col gap-6">

@@ -345,3 +345,47 @@ export function deleteConversationAndResolveActive(
     activeId: fresh.id,
   };
 }
+
+/**
+ * Updates the text content of an existing message (used while streaming tokens).
+ */
+export function updateMessageContent(
+  state: PersistedAiHelpState,
+  conversationId: string,
+  messageId: string,
+  content: string,
+): PersistedAiHelpState {
+  return {
+    ...state,
+    conversations: state.conversations.map((conv) => {
+      if (conv.id !== conversationId) return conv;
+      return {
+        ...conv,
+        updatedLabel: "Just now",
+        messages: conv.messages.map((msg) =>
+          msg.id === messageId ? { ...msg, content } : msg,
+        ),
+      };
+    }),
+  };
+}
+
+/**
+ * Removes an incomplete or failed assistant message without touching user messages.
+ */
+export function removeMessageById(
+  state: PersistedAiHelpState,
+  conversationId: string,
+  messageId: string,
+): PersistedAiHelpState {
+  return {
+    ...state,
+    conversations: state.conversations.map((conv) => {
+      if (conv.id !== conversationId) return conv;
+      return {
+        ...conv,
+        messages: conv.messages.filter((msg) => msg.id !== messageId),
+      };
+    }),
+  };
+}
