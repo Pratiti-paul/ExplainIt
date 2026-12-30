@@ -13,6 +13,8 @@ export interface AiConversation {
   title: string;
   updatedLabel: string;
   messages: AiMessage[];
+  /** True once the user manually renames the conversation. */
+  isTitleCustom?: boolean;
 }
 
 export interface SuggestedPrompt {

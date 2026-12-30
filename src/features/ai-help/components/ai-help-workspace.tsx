@@ -17,12 +17,21 @@ import {
   PlusIcon,
 } from "@/components/ui";
 import {
+  appendMessageToConversation,
+  createOrReuseEmptyConversation,
+  deleteConversationAndResolveActive,
+  getBrowserStorage,
+  readAiHelpState,
+  renameConversation,
+  writeAiHelpState,
+  type PersistedAiHelpState,
+} from "../conversation-storage";
+import {
   buildPlaceholderAiResponse,
   INITIAL_MOCK_CONVERSATIONS,
   SUGGESTED_PROMPTS,
 } from "../data/mock-conversations";
-import { deriveConversationTitle } from "../format-message";
-import type { AiConversation, AiMessage } from "../types";
+import type { AiMessage } from "../types";
 import { ConversationSidebar } from "./conversation-sidebar";
 import { FormattedMessage } from "./formatted-message";
 
@@ -38,17 +47,21 @@ function formatCurrentTime(): string {
 let idCounter = 0;
 function nextLocalId(prefix: string): string {
   idCounter += 1;
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
   return `${prefix}-${Date.now()}-${idCounter}`;
 }
 
 export function AiHelpWorkspace() {
-  const [conversations, setConversations] = useState<AiConversation[]>(() =>
-    INITIAL_MOCK_CONVERSATIONS.map((conv) => ({
+  const [chatState, setChatState] = useState<PersistedAiHelpState>(() => ({
+    conversations: INITIAL_MOCK_CONVERSATIONS.map((conv) => ({
       ...conv,
-      messages: [...conv.messages],
+      messages: conv.messages.map((msg) => ({ ...msg })),
     })),
-  );
-  const [activeId, setActiveId] = useState<string | null>(null);
+    activeId: null,
+  }));
+  const [hydrated, setHydrated] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [draft, setDraft] = useState("");
   const [isResponding, setIsResponding] = useState(false);
@@ -59,9 +72,26 @@ export function AiHelpWorkspace() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const replyTimerRef = useRef<number | null>(null);
 
+  const { conversations, activeId } = chatState;
   const activeConversation = activeId
     ? conversations.find((conv) => conv.id === activeId) ?? null
     : null;
+
+  // Restore saved conversations & active ID client-side after hydration.
+  useEffect(() => {
+    const restored = readAiHelpState(
+      getBrowserStorage(),
+      INITIAL_MOCK_CONVERSATIONS,
+    );
+    setChatState(restored);
+    setHydrated(true);
+  }, []);
+
+  // Persist every conversation, message, title, and activeId change safely.
+  useEffect(() => {
+    if (!hydrated) return;
+    writeAiHelpState(getBrowserStorage(), chatState);
+  }, [chatState, hydrated]);
 
   useEffect(() => {
     return () => {
@@ -137,31 +167,33 @@ export function AiHelpWorkspace() {
   }
 
   function handleNewChat() {
-    setActiveId(null);
+    setChatState((prev) =>
+      createOrReuseEmptyConversation(prev, () => nextLocalId("conv")),
+    );
     setDraft("");
     closeHistoryDrawer();
     window.setTimeout(() => composerRef.current?.focus(), 20);
   }
 
   function handleSelectConversation(id: string) {
-    setActiveId(id);
+    setChatState((prev) => ({
+      ...prev,
+      activeId: id,
+    }));
     closeHistoryDrawer();
   }
 
   function handleRenameConversation(id: string, title: string) {
-    setConversations((prev) =>
-      prev.map((conv) => (conv.id === id ? { ...conv, title } : conv)),
-    );
+    setChatState((prev) => ({
+      ...prev,
+      conversations: renameConversation(prev.conversations, id, title),
+    }));
   }
 
   function handleDeleteConversation(id: string) {
-    setConversations((prev) => {
-      const next = prev.filter((conv) => conv.id !== id);
-      if (activeId === id) {
-        setActiveId(next[0]?.id ?? null);
-      }
-      return next;
-    });
+    setChatState((prev) =>
+      deleteConversationAndResolveActive(prev, id, () => nextLocalId("conv")),
+    );
   }
 
   function sendPrompt(rawText: string) {
@@ -176,32 +208,12 @@ export function AiHelpWorkspace() {
       timestampLabel,
     };
 
-    let targetId = activeConversation?.id ?? null;
+    const targetId = activeConversation?.id ?? nextLocalId("conv");
 
-    if (!targetId) {
-      targetId = nextLocalId("conv");
-      const newConversation: AiConversation = {
-        id: targetId,
-        title: deriveConversationTitle(text),
-        updatedLabel: "Just now",
-        messages: [userMessage],
-      };
-      setConversations((prev) => [newConversation, ...prev]);
-      setActiveId(targetId);
-    } else {
-      const currentId = targetId;
-      setConversations((prev) =>
-        prev.map((conv) =>
-          conv.id === currentId
-            ? {
-                ...conv,
-                updatedLabel: "Just now",
-                messages: [...conv.messages, userMessage],
-              }
-            : conv,
-        ),
-      );
-    }
+    setChatState((prev) =>
+      appendMessageToConversation(prev, targetId, userMessage, () => targetId)
+        .state,
+    );
 
     setDraft("");
     setIsResponding(true);
@@ -216,16 +228,13 @@ export function AiHelpWorkspace() {
         isPlaceholder: true,
       };
 
-      setConversations((prev) =>
-        prev.map((conv) =>
-          conv.id === capturedId
-            ? {
-                ...conv,
-                updatedLabel: "Just now",
-                messages: [...conv.messages, assistantMessage],
-              }
-            : conv,
-        ),
+      setChatState((prev) =>
+        appendMessageToConversation(
+          prev,
+          capturedId,
+          assistantMessage,
+          () => capturedId,
+        ).state,
       );
       setIsResponding(false);
       replyTimerRef.current = null;
