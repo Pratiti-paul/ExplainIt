@@ -1,13 +1,10 @@
-import NextAuth from "next-auth";
 import { NextResponse, type NextRequest } from "next/server";
-import { authOptions } from "@/lib/auth/config";
 import { demoLoginRequestSchema, readDemoCredentials } from "@/lib/auth/demo";
 import { checkRateLimit, extractClientIp } from "@/lib/auth/rate-limit";
+import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const nextAuthHandler = NextAuth(authOptions);
 
 function isSameOriginRequest(request: NextRequest): boolean {
   const fetchSite = request.headers.get("sec-fetch-site");
@@ -47,6 +44,11 @@ function toCookieHeader(setCookies: readonly string[]): string {
     .join("; ");
 }
 
+function resolveInternalAuthBaseUrl(request: NextRequest): string {
+  // Always target the serving app origin directly to avoid external proxy loops.
+  return request.nextUrl.origin.replace(/\/+$/, "");
+}
+
 function mapDemoAuthError(errorCode: string | null): {
   status: number;
   message: string;
@@ -81,10 +83,12 @@ function mapDemoAuthError(errorCode: string | null): {
  * Security design:
  * - Accepts only `{ role: "student" | "instructor" }` from the browser.
  * - Reads credentials solely from server-only environment variables.
- * - Delegates authentication directly to the real Auth.js Credentials flow
- *   (CSRF check, bcrypt password check, emailVerified check, Redis rate limits,
- *   sessionVersion, and HTTP-only session cookies). Never mints JWTs manually.
- * - Never returns or logs credentials.
+ * - Enforces same-origin protection, Upstash Redis rate limiting, and DB role check.
+ * - Proxies through the real public Auth.js HTTP endpoints
+ *   (`GET /api/auth/csrf` -> `POST /api/auth/callback/credentials`) so CSRF,
+ *   bcrypt verification, emailVerified, Redis login rate limits, sessionVersion,
+ *   and HTTP-only session cookies all run identically to normal login.
+ * - Never mints JWTs manually and never exposes or logs credentials.
  */
 export async function POST(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
@@ -143,18 +147,32 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Ensure the configured demo account exists and matches the exact expected
+  // database role before invoking authentication.
+  const targetUser = await prisma.user.findUnique({
+    where: { email: creds.email },
+    select: { id: true, role: true },
+  });
+  if (!targetUser || targetUser.role !== creds.expectedRole) {
+    return NextResponse.json(
+      {
+        error:
+          "This demo account is not properly provisioned yet. Please run demo setup with dedicated accounts.",
+      },
+      { status: 503 },
+    );
+  }
+
+  const redirectTo =
+    parsed.data.role === "instructor" ? "/instructor/courses" : "/dashboard";
+
   try {
-    const internalBase = request.nextUrl.origin;
+    const internalBase = resolveInternalAuthBaseUrl(request);
 
     // 1. Obtain a real Auth.js CSRF token and cookie.
-    const csrfReq = new Request(`${internalBase}/api/auth/csrf`, {
+    const csrfRes = await fetch(`${internalBase}/api/auth/csrf`, {
       method: "GET",
-      headers: {
-        host: request.headers.get("host") ?? request.nextUrl.host,
-      },
-    });
-    const csrfRes = await nextAuthHandler(csrfReq, {
-      params: Promise.resolve({ nextauth: ["csrf"] }),
+      cache: "no-store",
     });
 
     if (!csrfRes.ok) {
@@ -167,53 +185,52 @@ export async function POST(request: NextRequest) {
     const csrfData = (await csrfRes.json()) as { csrfToken?: string };
     const csrfToken = csrfData.csrfToken?.trim();
     const csrfCookies = extractSetCookies(csrfRes.headers);
-    if (!csrfToken) {
+    if (!csrfToken || csrfCookies.length === 0) {
       return NextResponse.json(
         { error: "Demo sign-in is temporarily unavailable. Please try again shortly." },
         { status: 503 },
       );
     }
 
-    // 2. Submit credentials through the real Auth.js Credentials callback.
+    // 2. Submit credentials to the real Auth.js Credentials callback endpoint.
     const formBody = new URLSearchParams({
       email: creds.email,
       password: creds.password,
       rememberMe: "false",
       csrfToken,
       json: "true",
-      callbackUrl: "/dashboard",
+      callbackUrl: redirectTo,
     });
 
-    const forwardHeaders = new Headers({
-      "content-type": "application/x-www-form-urlencoded",
-      cookie: toCookieHeader(csrfCookies),
-      host: request.headers.get("host") ?? request.nextUrl.host,
-    });
+    const forwardHeaders: Record<string, string> = {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Cookie: toCookieHeader(csrfCookies),
+    };
     const forwardedFor = request.headers.get("x-forwarded-for");
     const realIp = request.headers.get("x-real-ip");
-    if (forwardedFor) forwardHeaders.set("x-forwarded-for", forwardedFor);
-    if (realIp) forwardHeaders.set("x-real-ip", realIp);
+    if (forwardedFor) forwardHeaders["x-forwarded-for"] = forwardedFor;
+    if (realIp) forwardHeaders["x-real-ip"] = realIp;
 
-    const callbackReq = new Request(
+    const callbackRes = await fetch(
       `${internalBase}/api/auth/callback/credentials`,
       {
         method: "POST",
         headers: forwardHeaders,
         body: formBody.toString(),
+        redirect: "manual",
+        cache: "no-store",
       },
     );
 
-    const callbackRes = await nextAuthHandler(callbackReq, {
-      params: Promise.resolve({ nextauth: ["callback", "credentials"] }),
-    });
-
     const emittedCookies = extractSetCookies(callbackRes.headers);
-    let callbackUrlHeader: string | null = null;
-    try {
-      const json = (await callbackRes.json()) as { url?: string };
-      callbackUrlHeader = typeof json?.url === "string" ? json.url : null;
-    } catch {
-      callbackUrlHeader = callbackRes.headers.get("location");
+    let callbackUrlHeader: string | null = callbackRes.headers.get("location");
+    if (!callbackUrlHeader) {
+      try {
+        const json = (await callbackRes.json()) as { url?: string };
+        callbackUrlHeader = typeof json?.url === "string" ? json.url : null;
+      } catch {
+        callbackUrlHeader = null;
+      }
     }
 
     if (callbackUrlHeader) {
@@ -222,10 +239,13 @@ export async function POST(request: NextRequest) {
         const errorCode = parsedUrl.searchParams.get("error");
         if (errorCode) {
           const mapped = mapDemoAuthError(errorCode);
-          return NextResponse.json({ error: mapped.message }, { status: mapped.status });
+          return NextResponse.json(
+            { error: mapped.message },
+            { status: mapped.status },
+          );
         }
       } catch {
-        // Fall through to cookie check.
+        // Fall through to session cookie verification.
       }
     }
 
@@ -235,13 +255,16 @@ export async function POST(request: NextRequest) {
         cookie.startsWith("__Secure-next-auth.session-token="),
     );
 
-    if (!callbackRes.ok || !hasSessionCookie) {
+    if (!hasSessionCookie) {
       const mapped = mapDemoAuthError(null);
-      return NextResponse.json({ error: mapped.message }, { status: mapped.status });
+      return NextResponse.json(
+        { error: mapped.message },
+        { status: mapped.status },
+      );
     }
 
     const response = NextResponse.json(
-      { ok: true, redirectTo: "/dashboard" },
+      { ok: true, redirectTo },
       { status: 200 },
     );
     for (const cookie of emittedCookies) {

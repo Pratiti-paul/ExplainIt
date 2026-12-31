@@ -37,6 +37,7 @@ export default async function LoginPage({
 
   return (
     <AuthShell
+      compact
       title="Welcome back"
       subtitle="Pick up where you left off and keep moving towards your learning goals."
       aside={{
@@ -59,6 +60,7 @@ export default async function LoginPage({
       }
     >
       <LoginForm
+        compact
         callbackUrl={params.callbackUrl}
         registered={params.registered === "1"}
         verified={params.verified === "1"}

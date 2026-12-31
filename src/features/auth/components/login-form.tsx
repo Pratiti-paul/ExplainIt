@@ -15,6 +15,7 @@ export interface LoginFormProps {
   registered?: boolean;
   verified?: boolean;
   resetSuccess?: boolean;
+  compact?: boolean;
 }
 
 export function LoginForm({
@@ -22,6 +23,7 @@ export function LoginForm({
   registered = false,
   verified = false,
   resetSuccess = false,
+  compact = false,
 }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -96,7 +98,11 @@ export function LoginForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className={compact ? "flex flex-col gap-2.5" : "flex flex-col gap-4"}
+    >
       {verified ? (
         <FormBanner
           tone="success"
@@ -179,9 +185,9 @@ export function LoginForm({
       <Button
         type="submit"
         variant="primary"
-        size="lg"
+        size={compact ? "md" : "lg"}
         disabled={submitting}
-        className="mt-2 w-full"
+        className={compact ? "mt-1 w-full" : "mt-2 w-full"}
       >
         {submitting ? "Logging in..." : "Log In"}
       </Button>

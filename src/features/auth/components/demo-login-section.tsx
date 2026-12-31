@@ -62,43 +62,56 @@ export function DemoLoginSection({
   return (
     <section
       aria-labelledby="demo-accounts-heading"
-      className="mt-6 border-t border-border-subtle pt-6"
+      className="mt-4 border-t border-border-subtle pt-3.5"
     >
-      <div className="mb-4 text-center">
+      <div className="mb-2.5 text-center">
         <h2
           id="demo-accounts-heading"
-          className="font-display text-[1.25rem] font-bold leading-snug text-primary"
+          className="font-display text-[1.125rem] font-bold leading-snug text-primary"
         >
           Explore a demo account
         </h2>
-        <p className="mt-1 text-body-sm text-ink-muted">
+        <p className="mt-0.5 text-caption text-ink-muted">
           Experience ExplainIt without creating an account.
         </p>
       </div>
 
       {error ? (
-        <div className="mb-3">
-          <FormBanner tone="error" message={error} />
+        <div className="mb-2.5">
+          <FormBanner tone="error" message={error} className="px-3 py-2 text-caption" />
         </div>
       ) : null}
 
       {!anyConfigured ? (
-        <div className="mb-3">
+        <div className="mb-2.5">
           <FormBanner
             tone="warning"
             message="Demo accounts are not configured in this environment yet."
+            className="px-3 py-2 text-caption"
+          />
+        </div>
+      ) : !studentAvailable || !instructorAvailable ? (
+        <div className="mb-2.5">
+          <FormBanner
+            tone="warning"
+            message={
+              !studentAvailable
+                ? "Student Demo is unavailable because its demo account is missing or collides with a personal account."
+                : "Instructor Demo is unavailable because its demo account is missing or collides with a personal account."
+            }
+            className="px-3 py-2 text-caption"
           />
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2.5 sm:grid-cols-2">
         {/* Student Demo Card */}
-        <div className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-surface p-4 transition-colors hover:border-border-strong">
+        <div className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface p-3 transition-colors hover:border-border-strong">
           <div>
-            <h3 className="font-display text-[1.0625rem] font-bold text-primary">
+            <h3 className="font-display text-[1rem] font-bold leading-snug text-primary">
               Student Demo
             </h3>
-            <p className="mt-1 text-caption leading-relaxed text-ink-muted">
+            <p className="mt-0.5 text-[0.75rem] leading-snug text-ink-muted">
               Explore courses, learning progress, communities and AI-powered
               learning assistance.
             </p>
@@ -117,12 +130,12 @@ export function DemoLoginSection({
         </div>
 
         {/* Instructor Demo Card */}
-        <div className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-blush/40 p-4 transition-colors hover:border-border-strong">
+        <div className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-blush/40 p-3 transition-colors hover:border-border-strong">
           <div>
-            <h3 className="font-display text-[1.0625rem] font-bold text-primary">
+            <h3 className="font-display text-[1rem] font-bold leading-snug text-primary">
               Instructor Demo
             </h3>
-            <p className="mt-1 text-caption leading-relaxed text-ink-muted">
+            <p className="mt-0.5 text-[0.75rem] leading-snug text-ink-muted">
               Explore course creation, curriculum management and instructor
               tools.
             </p>
