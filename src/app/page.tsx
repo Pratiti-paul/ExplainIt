@@ -29,14 +29,14 @@ export default function LandingPage() {
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href="/signup"
+                href="/login"
                 className={buttonVariants({ variant: "primary", size: "lg" })}
               >
                 Start Learning
                 <ArrowRightIcon className="h-4 w-4 shrink-0" />
               </Link>
               <Link
-                href="/courses"
+                href="/login"
                 className={buttonVariants({ variant: "outline", size: "lg" })}
               >
                 Explore Courses
