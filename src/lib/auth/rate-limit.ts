@@ -90,6 +90,13 @@ export const RATE_LIMIT_POLICIES = {
     windowMs: 15 * 60_000,
     identifierType: "ip",
   },
+  demoLoginPerIp: {
+    prefix: "explainit:rl:demo-login:ip",
+    limit: 20,
+    window: "15 m",
+    windowMs: 15 * 60_000,
+    identifierType: "ip",
+  },
 } as const;
 
 export type RateLimitPolicyName = keyof typeof RATE_LIMIT_POLICIES;

@@ -1,5 +1,9 @@
 export { AuthShell, type AuthShellProps } from "./auth-shell";
 export {
+  DemoLoginSection,
+  type DemoLoginSectionProps,
+} from "./demo-login-section";
+export {
   DevVerifyAccountForm,
   type DevVerifyAccountFormProps,
 } from "./dev-verify-account-form";

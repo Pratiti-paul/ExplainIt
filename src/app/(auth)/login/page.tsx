@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AuthShell, LoginForm } from "@/features/auth/components";
+import {
+  AuthShell,
+  DemoLoginSection,
+  LoginForm,
+} from "@/features/auth/components";
+import { getDemoAvailability } from "@/lib/auth/demo";
 import { getSafeCallbackUrl } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Log In",
 };
+
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage({
   searchParams,
@@ -25,6 +32,8 @@ export default async function LoginPage({
   if (user) {
     redirect(getSafeCallbackUrl(params.callbackUrl, "/dashboard"));
   }
+
+  const demoAvailability = getDemoAvailability();
 
   return (
     <AuthShell
@@ -54,6 +63,10 @@ export default async function LoginPage({
         registered={params.registered === "1"}
         verified={params.verified === "1"}
         resetSuccess={params.reset === "1"}
+      />
+      <DemoLoginSection
+        studentAvailable={demoAvailability.studentAvailable}
+        instructorAvailable={demoAvailability.instructorAvailable}
       />
     </AuthShell>
   );
