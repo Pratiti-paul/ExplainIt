@@ -6,8 +6,7 @@ export type IconName =
   | "ai-help"
   | "debug"
   | "thinktank"
-  | "recognition"
-  | "settings";
+  | "recognition";
 
 export interface NavLinkItem {
   id: string;

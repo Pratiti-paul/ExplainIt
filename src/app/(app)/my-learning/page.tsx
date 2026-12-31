@@ -10,7 +10,10 @@ import {
   CheckCircleIcon,
   NavGlyph,
 } from "@/components/ui";
-import { CourseCover } from "@/features/courses/components";
+import {
+  CourseCover,
+  DemoLearningTrigger,
+} from "@/features/courses/components";
 import { listUserEnrollments } from "@/features/courses/enrollment-service";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 
@@ -84,9 +87,7 @@ export default async function MyLearningPage() {
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => {
-            const continueHref = item.resumeLessonId
-              ? `/courses/${item.slug}/learn/${item.resumeLessonId}`
-              : `/courses/${item.slug}`;
+            const courseOverviewHref = `/courses/${item.slug}`;
             const statusLabel = item.progress.isComplete
               ? "Completed"
               : item.progress.completedCount > 0
@@ -98,7 +99,7 @@ export default async function MyLearningPage() {
                 key={item.enrollmentId}
                 className="flex h-full flex-col overflow-hidden transition-all duration-[var(--duration-fast)] hover:border-border-strong hover:shadow-card-hover"
               >
-                <Link href={continueHref} className="block">
+                <Link href={courseOverviewHref} className="block">
                   <CourseCover
                     tone={item.coverTone}
                     code={item.coverCode}
@@ -126,7 +127,7 @@ export default async function MyLearningPage() {
                   <div>
                     <h2 className="font-display text-[1.25rem] font-bold leading-snug text-ink-heading">
                       <Link
-                        href={continueHref}
+                        href={courseOverviewHref}
                         className="transition-colors hover:text-secondary"
                       >
                         {item.title}
@@ -166,8 +167,7 @@ export default async function MyLearningPage() {
                       />
                     </div>
 
-                    <Link
-                      href={continueHref}
+                    <DemoLearningTrigger
                       className={buttonVariants({
                         variant: "primary",
                         size: "sm",
@@ -182,7 +182,7 @@ export default async function MyLearningPage() {
                             : "Start Learning"}
                       </span>
                       <ArrowRightIcon className="size-3.5" />
-                    </Link>
+                    </DemoLearningTrigger>
                   </div>
                 </div>
               </Card>

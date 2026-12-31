@@ -12,7 +12,6 @@ const PROTECTED_PATH_PREFIXES = [
   "/thinktank",
   "/leaderboard",
   "/profile",
-  "/settings",
 ] as const;
 
 function hasSessionCookie(request: NextRequest): boolean {
@@ -59,6 +58,5 @@ export const config = {
     "/thinktank/:path*",
     "/leaderboard/:path*",
     "/profile/:path*",
-    "/settings/:path*",
   ],
 };

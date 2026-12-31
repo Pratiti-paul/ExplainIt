@@ -31,6 +31,7 @@ export {
   EyeIcon,
   EyeOffIcon,
   HistoryIcon,
+  InfoIcon,
   LogOutIcon,
   MenuIcon,
   MessageSquareIcon,

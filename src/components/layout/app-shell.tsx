@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BrandLogo, NavItem } from "@/components/common";
 import {
   Avatar,
-  BellIcon,
   ChevronDownIcon,
   CloseIcon,
   Input,
@@ -91,9 +90,7 @@ export function AppShell({ user, children }: AppShellProps) {
       ? "My Learning"
       : isNavItemActive(pathname, "/instructor/courses")
         ? "Instructor Courses"
-        : isNavItemActive(pathname, "/settings")
-          ? "Settings"
-          : "Dashboard");
+        : "Dashboard");
 
   function openDrawer() {
     const dialog = drawerRef.current;
@@ -222,15 +219,6 @@ export function AppShell({ user, children }: AppShellProps) {
               />
             </div>
 
-            <button
-              type="button"
-              aria-label="Notifications"
-              title="Notifications (coming soon)"
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-pill border border-border bg-surface-elevated text-ink-muted transition-colors hover:border-border-strong hover:text-primary"
-            >
-              <BellIcon className="size-4" />
-            </button>
-
             <div ref={profileMenuRef} className="relative">
               <button
                 type="button"
@@ -255,14 +243,6 @@ export function AppShell({ user, children }: AppShellProps) {
                     </p>
                   </div>
                   <div className="mt-1 flex flex-col gap-0.5">
-                    <Link
-                      href="/settings"
-                      onClick={() => setProfileMenuOpen(false)}
-                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-body-sm text-ink-muted transition-colors duration-[var(--duration-fast)] hover:bg-blush/55 hover:text-primary"
-                    >
-                      <NavGlyph name="settings" className="size-4 shrink-0" />
-                      <span>Settings</span>
-                    </Link>
                     <SignOutButton
                       onSignedOut={() => setProfileMenuOpen(false)}
                       className="text-ink-muted duration-[var(--duration-fast)] hover:bg-blush/55 hover:text-primary"

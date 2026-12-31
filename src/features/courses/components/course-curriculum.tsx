@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { Badge, CheckCircleIcon, ChevronDownIcon } from "@/components/ui";
 import type { CourseLessonType, CourseModule } from "../types";
+import { DemoLearningTrigger } from "./demo-learning-notice";
 
 const LESSON_TYPE_LABEL: Record<CourseLessonType, string> = {
   reading: "Reading",
@@ -18,7 +18,6 @@ export interface CourseCurriculumProps {
 
 export function CourseCurriculum({
   modules,
-  courseSlug,
   isEnrolled = false,
   completedLessonIds = [],
 }: CourseCurriculumProps) {
@@ -82,18 +81,11 @@ export function CourseCurriculum({
 
               return (
                 <li key={lesson.id}>
-                  {isEnrolled && courseSlug ? (
-                    <Link
-                      href={`/courses/${courseSlug}/learn/${lesson.id}`}
-                      className="flex flex-col gap-2 px-5 py-3.5 transition-colors hover:bg-blush/25 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      {content}
-                    </Link>
-                  ) : (
-                    <div className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                      {content}
-                    </div>
-                  )}
+                  <DemoLearningTrigger
+                    className="flex w-full flex-col gap-2 px-5 py-3.5 text-start transition-colors hover:bg-blush/25 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    {content}
+                  </DemoLearningTrigger>
                 </li>
               );
             })}

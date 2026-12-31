@@ -15,6 +15,7 @@ import {
 } from "@/components/ui";
 import { enrollInCourseAction } from "../enrollment-actions";
 import type { CourseProgressSummary } from "../enrollment-utils";
+import { DemoLearningTrigger } from "./demo-learning-notice";
 
 export interface CourseEnrollmentPanelProps {
   courseId: string;
@@ -32,7 +33,7 @@ export interface CourseEnrollmentPanelProps {
 
 export function CourseEnrollmentPanel({
   courseId,
-  courseSlug,
+  courseSlug: _courseSlug,
   courseTitle,
   difficulty,
   durationLabel,
@@ -41,11 +42,12 @@ export function CourseEnrollmentPanel({
   isInstructor,
   canManageCourse = false,
   progress,
-  resumeLessonId: initialResumeLessonId,
+  resumeLessonId: _initialResumeLessonId,
 }: CourseEnrollmentPanelProps) {
+  void _courseSlug;
+  void _initialResumeLessonId;
   const router = useRouter();
   const [isEnrolled, setIsEnrolled] = useState(initialEnrolled);
-  const [resumeLessonId, setResumeLessonId] = useState(initialResumeLessonId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,18 +64,11 @@ export function CourseEnrollmentPanel({
       }
 
       setIsEnrolled(true);
-      if (result.data?.resumeLessonId) {
-        setResumeLessonId(result.data.resumeLessonId);
-      }
       router.refresh();
     } finally {
       setBusy(false);
     }
   }
-
-  const continueHref = resumeLessonId
-    ? `/courses/${courseSlug}/learn/${resumeLessonId}`
-    : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -138,27 +133,20 @@ export function CourseEnrollmentPanel({
 
         <div className="mt-5 flex flex-col gap-2">
           {isEnrolled ? (
-            continueHref ? (
-              <Link
-                href={continueHref}
-                className={buttonVariants({
-                  variant: "primary",
-                  size: "md",
-                  className: "w-full justify-center",
-                })}
-              >
-                <span>
-                  {progress.completedCount > 0
-                    ? "Continue Learning"
-                    : "Start Learning"}
-                </span>
-                <ArrowRightIcon className="size-4" />
-              </Link>
-            ) : (
-              <p className="rounded-lg border border-border bg-surface px-3 py-2.5 text-center text-caption text-ink-muted">
-                No published lessons are available yet.
-              </p>
-            )
+            <DemoLearningTrigger
+              className={buttonVariants({
+                variant: "primary",
+                size: "md",
+                className: "w-full justify-center",
+              })}
+            >
+              <span>
+                {progress.completedCount > 0
+                  ? "Continue Learning"
+                  : "Start Learning"}
+              </span>
+              <ArrowRightIcon className="size-4" />
+            </DemoLearningTrigger>
           ) : isInstructor ? (
             canManageCourse ? (
               <Link

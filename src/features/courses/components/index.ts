@@ -19,6 +19,12 @@ export {
   type CoursesBrowserProps,
 } from "./courses-browser";
 export {
+  DemoLearningModal,
+  DemoLearningTrigger,
+  type DemoLearningModalProps,
+  type DemoLearningTriggerProps,
+} from "./demo-learning-notice";
+export {
   FeaturedCourse,
   type FeaturedCourseProps,
 } from "./featured-course";
