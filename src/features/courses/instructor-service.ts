@@ -1,3 +1,7 @@
+import {
+  INSTRUCTOR_UNAUTHORIZED_ERROR,
+  isAuthorizedInstructorEmail,
+} from "@/lib/auth/instructor-policy";
 import { prisma } from "@/lib/prisma";
 import {
   resolveUniqueCourseSlug,
@@ -91,12 +95,41 @@ export function isValidCompletePermutation(
   return seen.size === existingSet.size;
 }
 
+/**
+ * Verifies the actor directly against PostgreSQL and COURSE_INSTRUCTOR_EMAIL.
+ * Fails closed when env config is missing/invalid or the user does not match.
+ */
+async function verifyAuthorizedInstructorActor(
+  actorUserId: string,
+): Promise<{ ok: true; userId: string } | { ok: false; error: string }> {
+  const id = actorUserId.trim();
+  if (!id) {
+    return { ok: false, error: INSTRUCTOR_UNAUTHORIZED_ERROR };
+  }
+
+  const actor = await prisma.user.findUnique({
+    where: { id },
+    select: { id: true, email: true },
+  });
+
+  if (!actor || !isAuthorizedInstructorEmail(actor.email)) {
+    return { ok: false, error: INSTRUCTOR_UNAUTHORIZED_ERROR };
+  }
+
+  return { ok: true, userId: actor.id };
+}
+
 export async function listInstructorCourses(actorUserId: string): Promise<{
   drafts: InstructorCourseListItem[];
   published: InstructorCourseListItem[];
 }> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) {
+    return { drafts: [], published: [] };
+  }
+
   const rows = await prisma.course.findMany({
-    where: { instructorId: actorUserId },
+    where: { instructorId: auth.userId },
     orderBy: { updatedAt: "desc" },
     select: {
       id: true,
@@ -154,13 +187,16 @@ export async function getInstructorCourseById(
   actorUserId: string,
   courseId: string,
 ): Promise<InstructorCourseDetail | null> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return null;
+
   const id = courseId.trim();
   if (!id) return null;
 
   const row = await prisma.course.findFirst({
     where: {
       id,
-      instructorId: actorUserId,
+      instructorId: auth.userId,
     },
     select: {
       id: true,
@@ -214,6 +250,9 @@ export async function createCourseForInstructor(
   actorUserId: string,
   input: CreateCourseInput,
 ): Promise<InstructorActionResult<{ id: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const baseSlug = slugifyCourseTitle(input.title);
 
   const created = await prisma.$transaction(async (tx) => {
@@ -238,7 +277,7 @@ export async function createCourseForInstructor(
         difficulty: input.difficulty,
         estimatedDuration: input.estimatedDuration,
         thumbnail: input.thumbnail?.trim() ? input.thumbnail.trim() : null,
-        instructorId: actorUserId,
+        instructorId: auth.userId,
         isPublished: false,
       },
       select: { id: true, slug: true },
@@ -252,6 +291,9 @@ export async function updateCourseForInstructor(
   actorUserId: string,
   input: UpdateCourseInput,
 ): Promise<InstructorActionResult<{ id: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const existing = await prisma.course.findUnique({
     where: { id: input.courseId },
     select: { id: true, slug: true, instructorId: true, thumbnail: true },
@@ -260,7 +302,7 @@ export async function updateCourseForInstructor(
   if (!existing) {
     return { ok: false, error: "Course not found." };
   }
-  if (!isAuthorizedCourseOwner(existing.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(existing.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to edit this course." };
   }
 
@@ -290,12 +332,15 @@ export async function createModuleForInstructor(
   actorUserId: string,
   input: CreateModuleInput,
 ): Promise<InstructorActionResult<{ id: string; courseId: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const course = await prisma.course.findUnique({
     where: { id: input.courseId },
     select: { id: true, slug: true, instructorId: true },
   });
   if (!course) return { ok: false, error: "Course not found." };
-  if (!isAuthorizedCourseOwner(course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to modify this course." };
   }
 
@@ -324,6 +369,9 @@ export async function updateModuleForInstructor(
   actorUserId: string,
   input: UpdateModuleInput,
 ): Promise<InstructorActionResult<{ id: string; courseId: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const existing = await prisma.courseModule.findUnique({
     where: { id: input.moduleId },
     select: {
@@ -334,7 +382,7 @@ export async function updateModuleForInstructor(
     },
   });
   if (!existing) return { ok: false, error: "Module not found." };
-  if (!isAuthorizedCourseOwner(existing.course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(existing.course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to edit this module." };
   }
 
@@ -361,6 +409,9 @@ export async function deleteModuleForInstructor(
   actorUserId: string,
   moduleId: string,
 ): Promise<InstructorActionResult<{ courseId: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const existing = await prisma.courseModule.findUnique({
     where: { id: moduleId },
     select: {
@@ -370,7 +421,7 @@ export async function deleteModuleForInstructor(
     },
   });
   if (!existing) return { ok: false, error: "Module not found." };
-  if (!isAuthorizedCourseOwner(existing.course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(existing.course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to delete this module." };
   }
 
@@ -409,6 +460,9 @@ export async function reorderModulesForInstructor(
   courseId: string,
   orderedModuleIds: readonly string[],
 ): Promise<InstructorActionResult<{ courseId: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const course = await prisma.course.findUnique({
     where: { id: courseId },
     select: {
@@ -419,7 +473,7 @@ export async function reorderModulesForInstructor(
     },
   });
   if (!course) return { ok: false, error: "Course not found." };
-  if (!isAuthorizedCourseOwner(course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to reorder these modules." };
   }
 
@@ -455,6 +509,9 @@ export async function createLessonForInstructor(
   actorUserId: string,
   input: CreateLessonInput,
 ): Promise<InstructorActionResult<{ id: string; courseId: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const parentModule = await prisma.courseModule.findUnique({
     where: { id: input.moduleId },
     select: {
@@ -464,7 +521,7 @@ export async function createLessonForInstructor(
     },
   });
   if (!parentModule) return { ok: false, error: "Module not found." };
-  if (!isAuthorizedCourseOwner(parentModule.course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(parentModule.course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to add lessons to this module." };
   }
 
@@ -504,6 +561,9 @@ export async function updateLessonForInstructor(
   actorUserId: string,
   input: UpdateLessonInput,
 ): Promise<InstructorActionResult<{ id: string; courseId: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const existing = await prisma.lesson.findUnique({
     where: { id: input.lessonId },
     select: {
@@ -520,7 +580,7 @@ export async function updateLessonForInstructor(
     },
   });
   if (!existing) return { ok: false, error: "Lesson not found." };
-  if (!isAuthorizedCourseOwner(existing.module.course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(existing.module.course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to edit this lesson." };
   }
 
@@ -559,6 +619,9 @@ export async function deleteLessonForInstructor(
   actorUserId: string,
   lessonId: string,
 ): Promise<InstructorActionResult<{ courseId: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const existing = await prisma.lesson.findUnique({
     where: { id: lessonId },
     select: {
@@ -573,7 +636,7 @@ export async function deleteLessonForInstructor(
     },
   });
   if (!existing) return { ok: false, error: "Lesson not found." };
-  if (!isAuthorizedCourseOwner(existing.module.course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(existing.module.course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to delete this lesson." };
   }
 
@@ -614,6 +677,9 @@ export async function reorderLessonsForInstructor(
   moduleId: string,
   orderedLessonIds: readonly string[],
 ): Promise<InstructorActionResult<{ courseId: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const parentModule = await prisma.courseModule.findUnique({
     where: { id: moduleId },
     select: {
@@ -624,7 +690,7 @@ export async function reorderLessonsForInstructor(
     },
   });
   if (!parentModule) return { ok: false, error: "Module not found." };
-  if (!isAuthorizedCourseOwner(parentModule.course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(parentModule.course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to reorder these lessons." };
   }
 
@@ -665,6 +731,9 @@ export async function publishCourseForInstructor(
   actorUserId: string,
   courseId: string,
 ): Promise<InstructorActionResult<{ id: string; slug: string; draftLessons: number }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const course = await prisma.course.findUnique({
     where: { id: courseId },
     select: {
@@ -690,7 +759,7 @@ export async function publishCourseForInstructor(
   });
 
   if (!course) return { ok: false, error: "Course not found." };
-  if (!isAuthorizedCourseOwner(course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to publish this course." };
   }
 
@@ -718,13 +787,16 @@ export async function unpublishCourseForInstructor(
   actorUserId: string,
   courseId: string,
 ): Promise<InstructorActionResult<{ id: string; slug: string }>> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return { ok: false, error: auth.error };
+
   const course = await prisma.course.findUnique({
     where: { id: courseId },
     select: { id: true, slug: true, instructorId: true },
   });
 
   if (!course) return { ok: false, error: "Course not found." };
-  if (!isAuthorizedCourseOwner(course.instructorId, actorUserId)) {
+  if (!isAuthorizedCourseOwner(course.instructorId, auth.userId)) {
     return { ok: false, error: "You do not have permission to unpublish this course." };
   }
 

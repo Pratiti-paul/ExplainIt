@@ -25,6 +25,7 @@ export interface CourseEnrollmentPanelProps {
   lessonCount: number;
   isEnrolled: boolean;
   isInstructor: boolean;
+  canManageCourse?: boolean;
   progress: CourseProgressSummary;
   resumeLessonId: string | null;
 }
@@ -38,6 +39,7 @@ export function CourseEnrollmentPanel({
   lessonCount,
   isEnrolled: initialEnrolled,
   isInstructor,
+  canManageCourse = false,
   progress,
   resumeLessonId: initialResumeLessonId,
 }: CourseEnrollmentPanelProps) {
@@ -158,16 +160,18 @@ export function CourseEnrollmentPanel({
               </p>
             )
           ) : isInstructor ? (
-            <Link
-              href={`/instructor/courses/${courseId}`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "md",
-                className: "w-full justify-center",
-              })}
-            >
-              Manage Course
-            </Link>
+            canManageCourse ? (
+              <Link
+                href={`/instructor/courses/${courseId}`}
+                className={buttonVariants({
+                  variant: "outline",
+                  size: "md",
+                  className: "w-full justify-center",
+                })}
+              >
+                Manage Course
+              </Link>
+            ) : null
           ) : (
             <Button
               type="button"

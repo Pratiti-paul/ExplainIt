@@ -10,6 +10,7 @@ import {
 } from "@/features/courses/components";
 import { getEnrollmentStatusForCourse } from "@/features/courses/enrollment-service";
 import { getPublishedCourseBySlug } from "@/features/courses/queries";
+import { isAuthorizedInstructor } from "@/lib/auth/instructor";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -228,6 +229,9 @@ export default async function CourseDetailPage({
             lessonCount={course.lessonCount}
             isEnrolled={enrollment.isEnrolled}
             isInstructor={enrollment.isInstructor}
+            canManageCourse={
+              enrollment.isInstructor && isAuthorizedInstructor(user)
+            }
             progress={enrollment.progress}
             resumeLessonId={enrollment.resumeLessonId}
           />

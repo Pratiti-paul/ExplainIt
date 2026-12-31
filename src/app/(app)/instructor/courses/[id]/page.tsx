@@ -8,7 +8,7 @@ import {
   CurriculumManager,
 } from "@/features/courses/components/instructor";
 import { getInstructorCourseById } from "@/features/courses/instructor-service";
-import { requireAuthenticatedUser } from "@/lib/auth/session";
+import { requireAuthorizedInstructor } from "@/lib/auth/instructor";
 
 export const metadata: Metadata = {
   title: "Manage Course",
@@ -24,7 +24,7 @@ export default async function ManageInstructorCoursePage({
   params,
 }: ManageCoursePageProps) {
   const { id } = await params;
-  const user = await requireAuthenticatedUser(`/instructor/courses/${id}`);
+  const user = await requireAuthorizedInstructor(`/instructor/courses/${id}`);
   const course = await getInstructorCourseById(user.id, id);
 
   if (!course) {

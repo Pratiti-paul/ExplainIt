@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+  INSTRUCTOR_UNAUTHORIZED_ERROR,
+  isAuthorizedInstructor,
+} from "@/lib/auth/instructor";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
   createCourseForInstructor,
@@ -49,11 +53,22 @@ function safeActionError(scope: string, error: unknown): InstructorActionResult<
   };
 }
 
+async function requireInstructorActor() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { ok: false as const, error: "Please log in to manage courses." };
+  }
+  if (!isAuthorizedInstructor(user)) {
+    return { ok: false as const, error: INSTRUCTOR_UNAUTHORIZED_ERROR };
+  }
+  return { ok: true as const, user };
+}
+
 export async function createCourseAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ id: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to create a course." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = createCourseSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -65,7 +80,7 @@ export async function createCourseAction(
   }
 
   try {
-    const result = await createCourseForInstructor(user.id, parsed.data);
+    const result = await createCourseForInstructor(auth.user.id, parsed.data);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.id, result.data.slug);
     }
@@ -78,8 +93,8 @@ export async function createCourseAction(
 export async function updateCourseAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ id: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to edit a course." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = updateCourseSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -91,7 +106,7 @@ export async function updateCourseAction(
   }
 
   try {
-    const result = await updateCourseForInstructor(user.id, parsed.data);
+    const result = await updateCourseForInstructor(auth.user.id, parsed.data);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.id, result.data.slug);
     }
@@ -104,8 +119,8 @@ export async function updateCourseAction(
 export async function createModuleAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ id: string; courseId: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to manage modules." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = createModuleSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -117,7 +132,7 @@ export async function createModuleAction(
   }
 
   try {
-    const result = await createModuleForInstructor(user.id, parsed.data);
+    const result = await createModuleForInstructor(auth.user.id, parsed.data);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.courseId, result.data.slug);
     }
@@ -130,8 +145,8 @@ export async function createModuleAction(
 export async function updateModuleAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ id: string; courseId: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to manage modules." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = updateModuleSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -143,7 +158,7 @@ export async function updateModuleAction(
   }
 
   try {
-    const result = await updateModuleForInstructor(user.id, parsed.data);
+    const result = await updateModuleForInstructor(auth.user.id, parsed.data);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.courseId, result.data.slug);
     }
@@ -156,8 +171,8 @@ export async function updateModuleAction(
 export async function deleteModuleAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ courseId: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to delete a module." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = deleteModuleSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -165,7 +180,7 @@ export async function deleteModuleAction(
   }
 
   try {
-    const result = await deleteModuleForInstructor(user.id, parsed.data.moduleId);
+    const result = await deleteModuleForInstructor(auth.user.id, parsed.data.moduleId);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.courseId, result.data.slug);
     }
@@ -178,8 +193,8 @@ export async function deleteModuleAction(
 export async function reorderModulesAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ courseId: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to reorder modules." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = reorderModulesSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -188,7 +203,7 @@ export async function reorderModulesAction(
 
   try {
     const result = await reorderModulesForInstructor(
-      user.id,
+      auth.user.id,
       parsed.data.courseId,
       parsed.data.orderedModuleIds,
     );
@@ -204,8 +219,8 @@ export async function reorderModulesAction(
 export async function createLessonAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ id: string; courseId: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to manage lessons." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = createLessonSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -217,7 +232,7 @@ export async function createLessonAction(
   }
 
   try {
-    const result = await createLessonForInstructor(user.id, parsed.data);
+    const result = await createLessonForInstructor(auth.user.id, parsed.data);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.courseId, result.data.slug);
     }
@@ -230,8 +245,8 @@ export async function createLessonAction(
 export async function updateLessonAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ id: string; courseId: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to manage lessons." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = updateLessonSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -243,7 +258,7 @@ export async function updateLessonAction(
   }
 
   try {
-    const result = await updateLessonForInstructor(user.id, parsed.data);
+    const result = await updateLessonForInstructor(auth.user.id, parsed.data);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.courseId, result.data.slug);
     }
@@ -256,8 +271,8 @@ export async function updateLessonAction(
 export async function deleteLessonAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ courseId: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to delete a lesson." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = deleteLessonSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -265,7 +280,7 @@ export async function deleteLessonAction(
   }
 
   try {
-    const result = await deleteLessonForInstructor(user.id, parsed.data.lessonId);
+    const result = await deleteLessonForInstructor(auth.user.id, parsed.data.lessonId);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.courseId, result.data.slug);
     }
@@ -278,8 +293,8 @@ export async function deleteLessonAction(
 export async function reorderLessonsAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ courseId: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to reorder lessons." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = reorderLessonsSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -288,7 +303,7 @@ export async function reorderLessonsAction(
 
   try {
     const result = await reorderLessonsForInstructor(
-      user.id,
+      auth.user.id,
       parsed.data.moduleId,
       parsed.data.orderedLessonIds,
     );
@@ -304,14 +319,14 @@ export async function reorderLessonsAction(
 export async function publishCourseAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ id: string; slug: string; draftLessons: number }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to publish a course." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = courseIdSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, error: "Invalid course ID." };
 
   try {
-    const result = await publishCourseForInstructor(user.id, parsed.data.courseId);
+    const result = await publishCourseForInstructor(auth.user.id, parsed.data.courseId);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.id, result.data.slug);
     }
@@ -324,14 +339,14 @@ export async function publishCourseAction(
 export async function unpublishCourseAction(
   rawInput: unknown,
 ): Promise<InstructorActionResult<{ id: string; slug: string }>> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "Please log in to unpublish a course." };
+  const auth = await requireInstructorActor();
+  if (!auth.ok) return { ok: false, error: auth.error };
 
   const parsed = courseIdSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, error: "Invalid course ID." };
 
   try {
-    const result = await unpublishCourseForInstructor(user.id, parsed.data.courseId);
+    const result = await unpublishCourseForInstructor(auth.user.id, parsed.data.courseId);
     if (result.ok && result.data) {
       revalidateCoursePaths(result.data.id, result.data.slug);
     }

@@ -14,7 +14,7 @@ import {
   type InstructorCourseListItem,
 } from "@/features/courses/instructor-service";
 import type { CourseDifficultyDb } from "@/features/courses/types";
-import { requireAuthenticatedUser } from "@/lib/auth/session";
+import { requireAuthorizedInstructor } from "@/lib/auth/instructor";
 
 export const metadata: Metadata = {
   title: "Instructor Courses",
@@ -95,7 +95,7 @@ function CourseRowCard({ course }: { course: InstructorCourseListItem }) {
 }
 
 export default async function InstructorCoursesPage() {
-  const user = await requireAuthenticatedUser("/instructor/courses");
+  const user = await requireAuthorizedInstructor("/instructor/courses");
   const { drafts, published } = await listInstructorCourses(user.id);
   const totalCourses = drafts.length + published.length;
 

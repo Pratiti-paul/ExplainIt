@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SectionHeading } from "@/components/common";
 import { CourseForm } from "@/features/courses/components/instructor";
-import { requireAuthenticatedUser } from "@/lib/auth/session";
+import { requireAuthorizedInstructor } from "@/lib/auth/instructor";
 
 export const metadata: Metadata = {
   title: "Create Course",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function NewInstructorCoursePage() {
-  await requireAuthenticatedUser("/instructor/courses/new");
+  await requireAuthorizedInstructor("/instructor/courses/new");
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">

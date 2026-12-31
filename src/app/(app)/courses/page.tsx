@@ -7,6 +7,7 @@ import { CoursesBrowser } from "@/features/courses/components";
 import { parseCourseQueryParams } from "@/features/courses/course-query";
 import { getPublishedCourses } from "@/features/courses/queries";
 import type { CourseQueryParams } from "@/features/courses/types";
+import { isAuthorizedInstructor } from "@/lib/auth/instructor";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
@@ -62,7 +63,8 @@ async function CoursesCatalogSection({ params }: { params: CourseQueryParams }) 
 }
 
 export default async function CoursesPage({ searchParams }: CoursesPageProps) {
-  await requireAuthenticatedUser("/courses");
+  const user = await requireAuthenticatedUser("/courses");
+  const canManageCourses = isAuthorizedInstructor(user);
 
   const resolvedParams = await searchParams;
   const params = parseCourseQueryParams(resolvedParams);
@@ -87,16 +89,18 @@ export default async function CoursesPage({ searchParams }: CoursesPageProps) {
           >
             My Learning
           </Link>
-          <Link
-            href="/instructor/courses"
-            className={buttonVariants({
-              variant: "outline",
-              size: "sm",
-              className: "shrink-0",
-            })}
-          >
-            Manage Courses
-          </Link>
+          {canManageCourses ? (
+            <Link
+              href="/instructor/courses"
+              className={buttonVariants({
+                variant: "outline",
+                size: "sm",
+                className: "shrink-0",
+              })}
+            >
+              Manage Courses
+            </Link>
+          ) : null}
         </div>
       </div>
 
