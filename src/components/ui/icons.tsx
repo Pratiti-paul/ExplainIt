@@ -261,6 +261,23 @@ export function NavGlyph({
           <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a2 2 0 0 0-2 2v14.5a1.5 1.5 0 0 1 1.5-1.5h7a2.5 2.5 0 0 1 2.5 2.5Z" />
         </svg>
       );
+    case "create-course":
+      return (
+        <svg {...baseProps(props)}>
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <line x1="12" y1="8" x2="12" y2="16" />
+          <line x1="8" y1="12" x2="16" y2="12" />
+        </svg>
+      );
+    case "analytics":
+      return (
+        <svg {...baseProps(props)}>
+          <line x1="4" y1="20" x2="20" y2="20" />
+          <rect x="6" y="12" width="3" height="6" rx="0.75" />
+          <rect x="11" y="7" width="3" height="11" rx="0.75" />
+          <rect x="16" y="10" width="3" height="8" rx="0.75" />
+        </svg>
+      );
     case "communities":
       return (
         <svg {...baseProps(props)}>

@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
   }
 
   const redirectTo =
-    parsed.data.role === "instructor" ? "/instructor/courses" : "/dashboard";
+    parsed.data.role === "instructor" ? "/instructor/dashboard" : "/dashboard";
 
   try {
     const internalBase = resolveInternalAuthBaseUrl(request);

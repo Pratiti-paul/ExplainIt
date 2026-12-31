@@ -38,8 +38,6 @@ import {
 import {
   findFirstPlaceholderRange,
   formatPromptForComposer,
-  LEARNING_TOPIC_SHORTCUTS,
-  type LearningTopicShortcut,
 } from "../learning-actions";
 import type { AiMessage } from "../types";
 import { trimConversationContext } from "../validation";
@@ -164,9 +162,6 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [draft, setDraft] = useState("");
-  const [selectedTopicId, setSelectedTopicId] = useState<
-    LearningTopicShortcut["id"] | null
-  >(null);
   const [isResponding, setIsResponding] = useState(false);
   const [hasFirstToken, setHasFirstToken] = useState(false);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(
@@ -194,7 +189,6 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
   if (hydrated && prevInitialChatId !== initialChatId) {
     setPrevInitialChatId(initialChatId);
     setChatError(null);
-    setSelectedTopicId(null);
     setDraft("");
     setChatState((prev) => ({
       ...prev,
@@ -208,9 +202,6 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
   const { conversations, activeId } = chatState;
   const activeConversation = activeId
     ? conversations.find((conv) => conv.id === activeId) ?? null
-    : null;
-  const selectedTopic = selectedTopicId
-    ? LEARNING_TOPIC_SHORTCUTS.find((t) => t.id === selectedTopicId) ?? null
     : null;
 
   // Hydrate saved conversations safely:
@@ -324,7 +315,6 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
     }));
     syncChatUrl(null);
     setDraft("");
-    setSelectedTopicId(null);
     setChatError(null);
     closeMobileDrawer();
     window.setTimeout(() => composerRef.current?.focus(), 20);
@@ -757,7 +747,7 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
                 <label htmlFor="ai-help-composer" className="sr-only">
                   Message AI Help
                 </label>
-                <div className="flex flex-col rounded-2xl border border-border bg-surface-elevated p-2.5 shadow-card transition-all duration-[var(--duration-fast)] focus-within:border-border-strong focus-within:shadow-card-hover sm:p-3">
+                <div className="flex items-end gap-2 rounded-2xl border border-border bg-surface-elevated p-2.5 ps-4 shadow-card transition-all duration-[var(--duration-fast)] focus-within:border-border-strong focus-within:shadow-card-hover sm:p-3 sm:ps-4">
                   <textarea
                     ref={composerRef}
                     id="ai-help-composer"
@@ -767,104 +757,45 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={handleComposerKeyDown}
-                    className="max-h-[12rem] min-h-14 w-full resize-none bg-transparent px-1.5 py-1 text-body-sm leading-relaxed text-ink placeholder:text-ink-subtle/75 focus-visible:outline-none disabled:opacity-60 sm:min-h-16 sm:text-body"
+                    className="max-h-[12rem] min-h-12 flex-1 resize-none bg-transparent py-1 text-body-sm leading-relaxed text-ink placeholder:text-ink-subtle/75 focus-visible:outline-none disabled:opacity-60 sm:text-body"
                   />
-                  <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
-                    <span className="font-mono text-[0.6875rem] text-ink-subtle">
-                      Enter to send &middot; Shift + Enter for new line
-                    </span>
-                    <button
-                      type="submit"
-                      disabled={!canSend}
-                      aria-label="Send message"
-                      className="inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-on-primary transition-colors hover:bg-primary-hover active:bg-primary-active disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <ArrowUpIcon className="size-4" />
-                    </button>
-                  </div>
+                  <button
+                    type="submit"
+                    disabled={!canSend}
+                    aria-label="Send message"
+                    className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-on-primary transition-colors hover:bg-primary-hover active:bg-primary-active disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ArrowUpIcon className="size-4" />
+                  </button>
                 </div>
               </form>
 
-              {/* 6 Topic / Category shortcuts */}
-              <div className="mt-4 flex w-full flex-col items-center gap-2.5">
-                <div
-                  role="tablist"
-                  aria-label="Choose a learning topic"
-                  className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2"
-                >
-                  {LEARNING_TOPIC_SHORTCUTS.map((topic) => {
-                    const active = selectedTopicId === topic.id;
-                    return (
-                      <button
-                        key={topic.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() =>
-                          setSelectedTopicId((current) =>
-                            current === topic.id ? null : topic.id,
-                          )
-                        }
-                        className={cn(
-                          "cursor-pointer rounded-pill border px-3 py-1 text-caption font-medium transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                          active
-                            ? "border-primary bg-primary text-on-primary"
-                            : "border-border-subtle bg-surface-elevated text-ink-muted hover:border-border hover:bg-blush/35 hover:text-primary",
-                        )}
-                      >
-                        {topic.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Contextual prompts for selected topic OR default 4 suggested learning prompts */}
-                {selectedTopic ? (
-                  <div className="mt-0.5 grid w-full gap-2 sm:grid-cols-2">
-                    {selectedTopic.prompts.map((item) => (
-                      <button
-                        key={item.title}
-                        type="button"
-                        onClick={() => populateComposer(item.prompt)}
-                        className="cursor-pointer rounded-xl border border-border-subtle bg-surface-elevated px-4 py-2.5 text-start transition-colors hover:border-border-strong hover:bg-blush/20"
-                      >
-                        <span className="block font-display text-[1rem] font-bold text-ink-heading">
-                          {item.title}
-                        </span>
-                        <span className="mt-0.5 block font-mono text-[0.6875rem] text-secondary">
-                          Draft editable prompt &rarr;
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="mt-0.5 grid w-full gap-2 sm:grid-cols-2">
-                    {SUGGESTED_PROMPTS.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        disabled={isResponding}
-                        onClick={() => populateComposer(item.prompt)}
-                        className="group flex cursor-pointer items-center gap-3 rounded-xl border border-border-subtle bg-surface-elevated/85 px-3.5 py-2.5 text-start transition-colors hover:border-border hover:bg-blush/20 disabled:opacity-60"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-blush/45 text-primary transition-colors group-hover:bg-blush"
-                        >
-                          <NavGlyph name={item.icon} className="size-4" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-body-sm font-medium text-ink-heading group-hover:text-secondary">
-                            {item.title}
-                          </span>
-                          <span className="block truncate text-caption text-ink-subtle">
-                            {item.description}
-                          </span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+              {/* 4 suggested learning prompts */}
+              <div className="mt-4 grid w-full gap-2 sm:grid-cols-2">
+                {SUGGESTED_PROMPTS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={isResponding}
+                    onClick={() => populateComposer(item.prompt)}
+                    className="group flex cursor-pointer items-center gap-3 rounded-xl border border-border-subtle bg-surface-elevated/85 px-3.5 py-2.5 text-start transition-colors hover:border-border hover:bg-blush/20 disabled:opacity-60"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-blush/45 text-primary transition-colors group-hover:bg-blush"
+                    >
+                      <NavGlyph name={item.icon} className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body-sm font-medium text-ink-heading group-hover:text-secondary">
+                        {item.title}
+                      </span>
+                      <span className="block truncate text-caption text-ink-subtle">
+                        {item.description}
+                      </span>
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -1019,9 +950,6 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
                     <ArrowUpIcon className="size-4" />
                   </button>
                 </div>
-                <p className="text-center font-mono text-[0.625rem] text-ink-subtle">
-                  Enter to send &middot; Shift + Enter for new line
-                </p>
               </form>
             </div>
           </>

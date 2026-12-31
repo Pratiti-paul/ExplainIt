@@ -2,6 +2,8 @@ export type IconName =
   | "dashboard"
   | "questions"
   | "courses"
+  | "create-course"
+  | "analytics"
   | "communities"
   | "ai-help"
   | "debug"
@@ -73,6 +75,37 @@ export const APP_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
     label: "AI Help",
     href: "/ai-help",
     icon: "ai-help",
+    available: true,
+  },
+] as const;
+
+export const INSTRUCTOR_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
+  {
+    id: "instructor-dashboard",
+    label: "Dashboard",
+    href: "/instructor/dashboard",
+    icon: "dashboard",
+    available: true,
+  },
+  {
+    id: "instructor-courses",
+    label: "My Courses",
+    href: "/instructor/courses",
+    icon: "courses",
+    available: true,
+  },
+  {
+    id: "instructor-create-course",
+    label: "Create Course",
+    href: "/instructor/courses/new",
+    icon: "create-course",
+    available: true,
+  },
+  {
+    id: "instructor-analytics",
+    label: "Course Analytics",
+    href: "/instructor/analytics",
+    icon: "analytics",
     available: true,
   },
 ] as const;

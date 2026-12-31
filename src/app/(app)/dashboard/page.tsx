@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   ArrowRightIcon,
   Badge,
@@ -16,6 +17,7 @@ import {
 import { LearningActivityCard } from "@/features/dashboard/components";
 import { getDashboardData } from "@/features/dashboard/queries";
 import type { DashboardActivityKind } from "@/features/dashboard/types";
+import { isInstructorRole } from "@/lib/auth/instructor-policy";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 
@@ -58,6 +60,9 @@ const ACTIVITY_META: Record<
 
 export default async function DashboardPage() {
   const user = await requireAuthenticatedUser("/dashboard");
+  if (isInstructorRole(user.role)) {
+    redirect("/instructor/dashboard");
+  }
   const now = new Date();
   const data = await getDashboardData(user.id, now);
   const greeting = getGreetingForHour(now.getHours());

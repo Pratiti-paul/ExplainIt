@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   useEffect,
@@ -21,9 +20,14 @@ import {
   PanelLeftOpenIcon,
   SearchIcon,
 } from "@/components/ui";
-import { APP_SIDEBAR_ITEMS } from "@/config/navigation";
+import {
+  APP_SIDEBAR_ITEMS,
+  INSTRUCTOR_SIDEBAR_ITEMS,
+  type NavLinkItem,
+} from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { isInstructorRole } from "@/lib/auth/instructor-policy";
 import type { AuthenticatedUser } from "@/lib/auth/session";
 
 const SIDEBAR_STORAGE_KEY = "explainit:sidebar-collapsed";
@@ -73,15 +77,22 @@ export interface AppShellProps {
 }
 
 function isNavItemActive(pathname: string, href: string): boolean {
+  if (href === "/instructor/courses" && pathname === "/instructor/courses/new") {
+    return false;
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function SidebarContent({
   pathname,
+  items,
+  isInstructor,
   collapsed = false,
   onNavigate,
 }: {
   pathname: string;
+  items: readonly NavLinkItem[];
+  isInstructor: boolean;
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
@@ -91,14 +102,22 @@ function SidebarContent({
         className={
           collapsed
             ? "flex min-h-16 shrink-0 items-center justify-center border-b border-border-subtle px-2"
-            : "flex min-h-16 shrink-0 items-center border-b border-border-subtle px-5"
+            : "flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-5"
         }
       >
-        <BrandLogo href="/" collapsed={collapsed} />
+        <BrandLogo
+          href={isInstructor ? "/instructor/dashboard" : "/"}
+          collapsed={collapsed}
+        />
+        {!collapsed && isInstructor ? (
+          <span className="shrink-0 rounded-pill border border-border bg-blush/55 px-2 py-0.5 font-mono text-[0.625rem] font-medium uppercase tracking-[0.06em] text-primary">
+            Studio
+          </span>
+        ) : null}
       </div>
 
       <nav
-        aria-label="Application"
+        aria-label={isInstructor ? "Instructor navigation" : "Application"}
         className={
           collapsed
             ? "flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto px-2 py-5"
@@ -107,10 +126,10 @@ function SidebarContent({
       >
         {collapsed ? null : (
           <p className="mb-1.5 px-3 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-ink-subtle">
-            Workspace
+            {isInstructor ? "Instructor Portal" : "Workspace"}
           </p>
         )}
-        {APP_SIDEBAR_ITEMS.map((item) => (
+        {items.map((item) => (
           <NavItem
             key={item.id}
             href={item.href}
@@ -124,28 +143,6 @@ function SidebarContent({
           />
         ))}
       </nav>
-
-      <div
-        className={
-          collapsed
-            ? "flex shrink-0 justify-center border-t border-border-subtle px-2 py-4"
-            : "shrink-0 border-t border-border-subtle px-5 py-4"
-        }
-      >
-        <Link
-          href="/"
-          onClick={onNavigate}
-          aria-label={collapsed ? "Back to public site" : undefined}
-          title={collapsed ? "Back to public site" : undefined}
-          className={
-            collapsed
-              ? "inline-flex size-9 items-center justify-center rounded-sm text-caption text-ink-muted transition-colors hover:bg-surface-subtle hover:text-primary"
-              : "truncate text-caption text-ink-muted transition-colors hover:text-primary"
-          }
-        >
-          {collapsed ? <span aria-hidden="true">&larr;</span> : "\u2190 Back to public site"}
-        </Link>
-      </div>
     </div>
   );
 }
@@ -162,7 +159,9 @@ export function AppShell({ user, children }: AppShellProps) {
   const drawerRef = useRef<HTMLDialogElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
-  const activeItem = APP_SIDEBAR_ITEMS.find((item) =>
+  const isInstructor = isInstructorRole(user.role);
+  const sidebarItems = isInstructor ? INSTRUCTOR_SIDEBAR_ITEMS : APP_SIDEBAR_ITEMS;
+  const activeItem = sidebarItems.find((item) =>
     isNavItemActive(pathname, item.href),
   );
   const isAiHelp = isNavItemActive(pathname, "/ai-help");
@@ -170,9 +169,19 @@ export function AppShell({ user, children }: AppShellProps) {
     activeItem?.label ??
     (isNavItemActive(pathname, "/my-learning")
       ? "My Learning"
-      : isNavItemActive(pathname, "/instructor/courses")
-        ? "Instructor Courses"
-        : "Dashboard");
+      : isNavItemActive(pathname, "/courses")
+        ? "Courses"
+        : isNavItemActive(pathname, "/questions")
+          ? "Ask & Answer"
+          : isNavItemActive(pathname, "/instructor/dashboard")
+            ? "Dashboard"
+            : isNavItemActive(pathname, "/instructor/analytics")
+              ? "Course Analytics"
+              : isNavItemActive(pathname, "/instructor/courses/new")
+                ? "Create Course"
+                : isNavItemActive(pathname, "/instructor/courses")
+                  ? "My Courses"
+                  : "Dashboard");
 
   function openDrawer() {
     const dialog = drawerRef.current;
@@ -239,14 +248,19 @@ export function AppShell({ user, children }: AppShellProps) {
           sidebarCollapsed ? "w-16" : "w-64"
         }`}
       >
-        <SidebarContent pathname={pathname} collapsed={sidebarCollapsed} />
+        <SidebarContent
+          pathname={pathname}
+          items={sidebarItems}
+          isInstructor={isInstructor}
+          collapsed={sidebarCollapsed}
+        />
       </aside>
 
       {/* Mobile navigation drawer using native modal <dialog> */}
       <dialog
         ref={drawerRef}
         id="app-sidebar-drawer"
-        aria-label="Workspace navigation"
+        aria-label={isInstructor ? "Instructor navigation" : "Workspace navigation"}
         onClose={() => setDrawerOpen(false)}
         onClick={(event) => {
           if (event.target === drawerRef.current) {
@@ -264,7 +278,12 @@ export function AppShell({ user, children }: AppShellProps) {
           >
             <CloseIcon className="size-5" />
           </button>
-          <SidebarContent pathname={pathname} onNavigate={closeDrawer} />
+          <SidebarContent
+            pathname={pathname}
+            items={sidebarItems}
+            isInstructor={isInstructor}
+            onNavigate={closeDrawer}
+          />
         </div>
       </dialog>
 
@@ -309,6 +328,12 @@ export function AppShell({ user, children }: AppShellProps) {
               <nav aria-label="Breadcrumb" className="hidden sm:block">
                 <ol className="flex items-center gap-1.5 text-caption text-ink-subtle">
                   <li>{siteConfig.name}</li>
+                  {isInstructor ? (
+                    <>
+                      <li aria-hidden="true">/</li>
+                      <li className="text-secondary">Instructor</li>
+                    </>
+                  ) : null}
                   <li aria-hidden="true">/</li>
                   <li className="text-ink-muted" aria-current="page">
                     {pageTitle}

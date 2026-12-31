@@ -255,12 +255,6 @@ export function ConversationSidebar({
           </p>
         )}
       </div>
-
-      <div className="shrink-0 border-t border-border-subtle px-4 py-2.5">
-        <p className="font-mono text-[0.625rem] text-ink-subtle">
-          Saved locally in this browser
-        </p>
-      </div>
     </div>
   );
 }

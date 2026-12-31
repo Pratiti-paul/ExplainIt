@@ -4,6 +4,12 @@ import {
 } from "@/lib/auth/instructor-policy";
 import { prisma } from "@/lib/prisma";
 import {
+  computeInstructorCourseAnalytics,
+  type InstructorAnalyticsSummary,
+  type InstructorCourseAnalyticsRow,
+  type RawAnalyticsCourseInput,
+} from "./instructor-analytics.ts";
+import {
   resolveUniqueCourseSlug,
   slugifyCourseTitle,
   validateCourseForPublish,
@@ -806,4 +812,296 @@ export async function unpublishCourseForInstructor(
   });
 
   return { ok: true, data: { id: course.id, slug: course.slug } };
+}
+
+export interface InstructorRecentCourseItem {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  difficulty: CourseDifficultyDb;
+  isPublished: boolean;
+  moduleCount: number;
+  lessonCount: number;
+  publishedLessonCount: number;
+  enrollmentCount: number;
+  updatedAt: Date;
+}
+
+export interface InstructorDashboardData {
+  stats: {
+    totalCourses: number;
+    publishedCourses: number;
+    draftCourses: number;
+    totalEnrollments: number;
+    uniqueStudents: number;
+    totalLessons: number;
+    publishedLessons: number;
+    draftLessons: number;
+    completedEnrollments: number;
+  };
+  recentCourses: InstructorRecentCourseItem[];
+}
+
+export {
+  computeInstructorCourseAnalytics,
+  type InstructorAnalyticsSummary,
+  type InstructorCourseAnalyticsRow,
+  type RawAnalyticsCourseInput,
+};
+
+export interface InstructorRecentEnrollmentItem {
+  id: string;
+  learnerUsername: string;
+  courseId: string;
+  courseTitle: string;
+  courseSlug: string;
+  completedLessons: number;
+  totalPublishedLessons: number;
+  enrolledAt: Date;
+  completedAt: Date | null;
+}
+
+export interface InstructorAnalyticsData {
+  summary: InstructorAnalyticsSummary;
+  courses: InstructorCourseAnalyticsRow[];
+  recentEnrollments: InstructorRecentEnrollmentItem[];
+}
+
+export async function getInstructorDashboardData(
+  actorUserId: string,
+): Promise<InstructorDashboardData | null> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return null;
+
+  const rows = await prisma.course.findMany({
+    where: { instructorId: auth.userId },
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      category: true,
+      difficulty: true,
+      isPublished: true,
+      updatedAt: true,
+      modules: {
+        select: {
+          lessons: {
+            select: { isPublished: true },
+          },
+        },
+      },
+      enrollments: {
+        select: {
+          userId: true,
+          completedAt: true,
+        },
+      },
+    },
+  });
+
+  const uniqueStudentIds = new Set<string>();
+  let publishedCourses = 0;
+  let draftCourses = 0;
+  let totalEnrollments = 0;
+  let completedEnrollments = 0;
+  let totalLessons = 0;
+  let publishedLessons = 0;
+
+  const mapped: InstructorRecentCourseItem[] = rows.map((row) => {
+    if (row.isPublished) {
+      publishedCourses += 1;
+    } else {
+      draftCourses += 1;
+    }
+
+    let courseLessons = 0;
+    let coursePublishedLessons = 0;
+    for (const mod of row.modules) {
+      courseLessons += mod.lessons.length;
+      for (const lesson of mod.lessons) {
+        if (lesson.isPublished) coursePublishedLessons += 1;
+      }
+    }
+
+    totalLessons += courseLessons;
+    publishedLessons += coursePublishedLessons;
+
+    for (const enrollment of row.enrollments) {
+      uniqueStudentIds.add(enrollment.userId);
+      totalEnrollments += 1;
+      if (enrollment.completedAt) completedEnrollments += 1;
+    }
+
+    return {
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      category: row.category,
+      difficulty: row.difficulty,
+      isPublished: row.isPublished,
+      moduleCount: row.modules.length,
+      lessonCount: courseLessons,
+      publishedLessonCount: coursePublishedLessons,
+      enrollmentCount: row.enrollments.length,
+      updatedAt: row.updatedAt,
+    };
+  });
+
+  return {
+    stats: {
+      totalCourses: rows.length,
+      publishedCourses,
+      draftCourses,
+      totalEnrollments,
+      uniqueStudents: uniqueStudentIds.size,
+      totalLessons,
+      publishedLessons,
+      draftLessons: totalLessons - publishedLessons,
+      completedEnrollments,
+    },
+    recentCourses: mapped.slice(0, 5),
+  };
+}
+
+export async function getInstructorAnalyticsData(
+  actorUserId: string,
+): Promise<InstructorAnalyticsData | null> {
+  const auth = await verifyAuthorizedInstructorActor(actorUserId);
+  if (!auth.ok) return null;
+
+  const [courseRows, recentEnrollmentRows] = await Promise.all([
+    prisma.course.findMany({
+      where: { instructorId: auth.userId },
+      orderBy: { updatedAt: "desc" },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        category: true,
+        difficulty: true,
+        isPublished: true,
+        updatedAt: true,
+        modules: {
+          select: {
+            lessons: {
+              select: { id: true, isPublished: true },
+            },
+          },
+        },
+        enrollments: {
+          select: {
+            id: true,
+            userId: true,
+            completedAt: true,
+            lessonCompletions: {
+              select: { lessonId: true },
+            },
+          },
+        },
+      },
+    }),
+    prisma.enrollment.findMany({
+      where: {
+        course: { instructorId: auth.userId },
+      },
+      orderBy: { enrolledAt: "desc" },
+      take: 8,
+      select: {
+        id: true,
+        enrolledAt: true,
+        completedAt: true,
+        user: { select: { username: true } },
+        course: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            modules: {
+              select: {
+                lessons: {
+                  where: { isPublished: true },
+                  select: { id: true },
+                },
+              },
+            },
+          },
+        },
+        lessonCompletions: {
+          select: { lessonId: true },
+        },
+      },
+    }),
+  ]);
+
+  const rawAnalytics: RawAnalyticsCourseInput[] = courseRows.map((row) => {
+    const publishedLessonIds: string[] = [];
+    let draftLessonCount = 0;
+
+    for (const mod of row.modules) {
+      for (const lesson of mod.lessons) {
+        if (lesson.isPublished) {
+          publishedLessonIds.push(lesson.id);
+        } else {
+          draftLessonCount += 1;
+        }
+      }
+    }
+
+    return {
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      category: row.category,
+      difficulty: row.difficulty,
+      isPublished: row.isPublished,
+      moduleCount: row.modules.length,
+      publishedLessonIds,
+      draftLessonCount,
+      updatedAt: row.updatedAt,
+      enrollments: row.enrollments.map((enrollment) => ({
+        id: enrollment.id,
+        userId: enrollment.userId,
+        completedAt: enrollment.completedAt,
+        completedLessonIds: enrollment.lessonCompletions.map((c) => c.lessonId),
+      })),
+    };
+  });
+
+  const { summary, courses } = computeInstructorCourseAnalytics(rawAnalytics);
+
+  const recentEnrollments: InstructorRecentEnrollmentItem[] =
+    recentEnrollmentRows.map((row) => {
+      const publishedIds = new Set<string>();
+      for (const mod of row.course.modules) {
+        for (const lesson of mod.lessons) {
+          publishedIds.add(lesson.id);
+        }
+      }
+      let completedLessons = 0;
+      for (const completion of row.lessonCompletions) {
+        if (publishedIds.has(completion.lessonId)) {
+          completedLessons += 1;
+        }
+      }
+
+      return {
+        id: row.id,
+        learnerUsername: row.user.username,
+        courseId: row.course.id,
+        courseTitle: row.course.title,
+        courseSlug: row.course.slug,
+        completedLessons,
+        totalPublishedLessons: publishedIds.size,
+        enrolledAt: row.enrolledAt,
+        completedAt: row.completedAt,
+      };
+    });
+
+  return {
+    summary,
+    courses,
+    recentEnrollments,
+  };
 }

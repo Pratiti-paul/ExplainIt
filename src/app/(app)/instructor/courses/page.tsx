@@ -156,7 +156,11 @@ export default async function InstructorCoursesPage() {
       ) : (
         <div className="flex flex-col gap-8">
           {/* Published Courses */}
-          <section aria-labelledby="published-heading" className="flex flex-col gap-3.5">
+          <section
+            id="published"
+            aria-labelledby="published-heading"
+            className="flex scroll-mt-24 flex-col gap-3.5"
+          >
             <div className="flex items-center gap-2.5">
               <h2
                 id="published-heading"
@@ -186,7 +190,11 @@ export default async function InstructorCoursesPage() {
           </section>
 
           {/* Draft Courses */}
-          <section aria-labelledby="drafts-heading" className="flex flex-col gap-3.5">
+          <section
+            id="drafts"
+            aria-labelledby="drafts-heading"
+            className="flex scroll-mt-24 flex-col gap-3.5"
+          >
             <div className="flex items-center gap-2.5">
               <h2
                 id="drafts-heading"
