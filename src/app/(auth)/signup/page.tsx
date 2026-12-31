@@ -17,6 +17,7 @@ export default async function SignupPage() {
 
   return (
     <AuthShell
+      compact
       title="Create your account"
       subtitle="Start building clear explanations alongside learners and educators."
       footer={

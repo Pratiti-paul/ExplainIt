@@ -47,17 +47,6 @@ export default async function LoginPage({
         processStrip: "learn → explore → practice → grow",
         footer: "Your learning journey, organized in one place.",
       }}
-      footer={
-        <>
-          New to ExplainIt?{" "}
-          <Link
-            href="/signup"
-            className="font-medium text-primary underline decoration-tertiary underline-offset-4 hover:text-secondary"
-          >
-            Create an account
-          </Link>
-        </>
-      }
     >
       <LoginForm
         compact
@@ -66,6 +55,15 @@ export default async function LoginPage({
         verified={params.verified === "1"}
         resetSuccess={params.reset === "1"}
       />
+      <p className="mt-3 text-center text-body-sm text-ink-muted">
+        New to ExplainIt?{" "}
+        <Link
+          href="/signup"
+          className="font-medium text-primary underline decoration-tertiary underline-offset-4 hover:text-secondary"
+        >
+          Create an account
+        </Link>
+      </p>
       <DemoLoginSection
         studentAvailable={demoAvailability.studentAvailable}
         instructorAvailable={demoAvailability.instructorAvailable}

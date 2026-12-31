@@ -69,7 +69,7 @@ export function DemoLoginSection({
           id="demo-accounts-heading"
           className="font-display text-[1.125rem] font-bold leading-snug text-primary"
         >
-          Explore a demo account
+          Explore the demo account
         </h2>
         <p className="mt-0.5 text-caption text-ink-muted">
           Experience ExplainIt without creating an account.
@@ -106,7 +106,7 @@ export function DemoLoginSection({
 
       <div className="grid gap-2.5 sm:grid-cols-2">
         {/* Student Demo Card */}
-        <div className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface p-3 transition-colors hover:border-border-strong">
+        <div className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface p-3">
           <div>
             <h3 className="font-display text-[1rem] font-bold leading-snug text-primary">
               Student Demo
@@ -130,7 +130,7 @@ export function DemoLoginSection({
         </div>
 
         {/* Instructor Demo Card */}
-        <div className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-blush/40 p-3 transition-colors hover:border-border-strong">
+        <div className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface p-3">
           <div>
             <h3 className="font-display text-[1rem] font-bold leading-snug text-primary">
               Instructor Demo
@@ -142,7 +142,7 @@ export function DemoLoginSection({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={anyBusy || !instructorAvailable}
             aria-busy={activeRole === "instructor"}

@@ -9,6 +9,7 @@ export interface PasswordFieldProps
   label: string;
   hint?: string;
   error?: string;
+  wrapperClassName?: string;
 }
 
 export function PasswordField({
@@ -16,6 +17,7 @@ export function PasswordField({
   label,
   hint,
   error,
+  wrapperClassName,
   className,
   ...props
 }: PasswordFieldProps) {
@@ -28,7 +30,7 @@ export function PasswordField({
     [errorId, hintId].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex flex-col gap-1.5", wrapperClassName)}>
       <label htmlFor={inputId} className="text-body-sm font-medium text-ink">
         {label}
       </label>

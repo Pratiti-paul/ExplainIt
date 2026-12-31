@@ -77,8 +77,8 @@ export function SignupForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      {formError ? <FormBanner tone="error" message={formError} /> : null}
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-2.5">
+      {formError ? <FormBanner tone="error" message={formError} className="px-3 py-2 text-caption" /> : null}
 
       <Input
         label="Full name"
@@ -87,6 +87,7 @@ export function SignupForm() {
         autoComplete="name"
         required
         placeholder="Ada Lovelace"
+        wrapperClassName="gap-1"
         value={name}
         onChange={(event) => setName(event.target.value)}
         error={fieldErrors.name?.[0]}
@@ -100,6 +101,7 @@ export function SignupForm() {
         required
         placeholder="ada_lovelace"
         hint="3–30 characters: lowercase letters, numbers, hyphens, or underscores."
+        wrapperClassName="gap-1"
         value={username}
         onChange={(event) => setUsername(event.target.value.toLowerCase())}
         error={fieldErrors.username?.[0]}
@@ -112,6 +114,7 @@ export function SignupForm() {
         autoComplete="email"
         required
         placeholder="you@example.com"
+        wrapperClassName="gap-1"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
         error={fieldErrors.email?.[0]}
@@ -124,6 +127,7 @@ export function SignupForm() {
         required
         placeholder="Create a strong password"
         hint="At least 10 characters with uppercase, lowercase, number, and symbol."
+        wrapperClassName="gap-1"
         value={password}
         onChange={(event) => setPassword(event.target.value)}
         error={fieldErrors.password?.[0]}
@@ -135,13 +139,14 @@ export function SignupForm() {
         autoComplete="new-password"
         required
         placeholder="Re-enter your password"
+        wrapperClassName="gap-1"
         value={confirmPassword}
         onChange={(event) => setConfirmPassword(event.target.value)}
         error={fieldErrors.confirmPassword?.[0]}
       />
 
-      <div className="flex flex-col gap-1 pt-1">
-        <label className="flex cursor-pointer items-start gap-2.5 text-body-sm text-ink-muted">
+      <div className="flex flex-col gap-1 pt-0.5">
+        <label className="flex cursor-pointer items-start gap-2.5 text-caption leading-snug text-ink-muted sm:text-body-sm">
           <input
             type="checkbox"
             name="acceptTerms"
@@ -151,7 +156,7 @@ export function SignupForm() {
             aria-describedby={
               fieldErrors.acceptTerms ? "accept-terms-error" : undefined
             }
-            className="mt-1 size-4 shrink-0 rounded-xs border-border accent-primary"
+            className="mt-0.5 size-4 shrink-0 rounded-xs border-border accent-primary"
           />
           <span>
             I agree to the ExplainIt Terms of Service and Community Guidelines.
@@ -167,9 +172,9 @@ export function SignupForm() {
       <Button
         type="submit"
         variant="primary"
-        size="lg"
+        size="md"
         disabled={submitting}
-        className="mt-2 w-full"
+        className="mt-1 w-full"
       >
         {submitting ? "Creating account..." : "Create account"}
       </Button>
