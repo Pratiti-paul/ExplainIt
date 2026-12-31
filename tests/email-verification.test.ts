@@ -178,7 +178,7 @@ describe("Resend email provider and branded templates", () => {
       },
     };
     const env = {
-      RESEND_API_KEY: "re_mock",
+      RESEND_API_KEY: "re_mock_test_key",
       EMAIL_FROM: "ExplainIt <noreply@explainit.example>",
     };
 
@@ -248,7 +248,7 @@ describe("Resend email provider and branded templates", () => {
       },
       {
         client: apiErrorClient,
-        env: { RESEND_API_KEY: "re_mock", EMAIL_FROM: "noreply@example.com" },
+        env: { RESEND_API_KEY: "re_mock_test_key", EMAIL_FROM: "noreply@example.com" },
       },
     );
     assert.deepEqual(apiFailed, { delivered: false, reason: "delivery_failed" });
@@ -269,7 +269,7 @@ describe("Resend email provider and branded templates", () => {
       },
       {
         client: throwingClient,
-        env: { RESEND_API_KEY: "re_mock", EMAIL_FROM: "noreply@example.com" },
+        env: { RESEND_API_KEY: "re_mock_test_key", EMAIL_FROM: "noreply@example.com" },
       },
     );
     assert.deepEqual(thrown, { delivered: false, reason: "delivery_failed" });

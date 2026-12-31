@@ -75,8 +75,12 @@ export function LoginForm({
           setFormError(
             "Sign-in is temporarily unavailable. Please try again in a moment.",
           );
-        } else {
+        } else if (result.error === "CredentialsSignin") {
           setFormError("Invalid email address or password.");
+        } else {
+          setFormError(
+            "Unable to log in right now due to a temporary service issue. Please try again shortly.",
+          );
         }
         setSubmitting(false);
         return;

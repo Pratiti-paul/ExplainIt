@@ -58,14 +58,54 @@ export interface ResendConfig {
   appUrl: string;
 }
 
+export type EmailReadinessStatus =
+  | "configured"
+  | "missing_config"
+  | "invalid_config";
+
+export interface EmailReadinessReport {
+  status: EmailReadinessStatus;
+  resendApiKey: "configured" | "missing" | "invalid";
+  emailFrom: "configured" | "missing" | "invalid";
+  appUrl: "configured" | "fallback" | "invalid";
+}
+
 interface GlobalResendCache {
   keyHash: string;
   client: Resend;
 }
 
+const SIMPLE_EMAIL_PATTERN = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+const DISPLAY_EMAIL_PATTERN = /^[^<>]+<\s*([^\s@<>]+@[^\s@<>]+\.[^\s@<>]+)\s*>$/;
+
 const globalForResend = globalThis as unknown as {
   __explainitResendClient?: GlobalResendCache;
 };
+
+/**
+ * Validates that a sender address matches either `user@domain.tld` or
+ * `Display Name <user@domain.tld>`.
+ */
+export function isValidEmailFrom(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return SIMPLE_EMAIL_PATTERN.test(trimmed) || DISPLAY_EMAIL_PATTERN.test(trimmed);
+}
+
+/**
+ * Checks whether a URL string is a valid http(s) origin URL.
+ */
+function parseHttpUrl(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString().replace(/\/+$/, "");
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Resolves the canonical application base URL for email action links.
@@ -74,21 +114,63 @@ const globalForResend = globalThis as unknown as {
 export function getAppBaseUrl(
   env: Record<string, string | undefined> = process.env,
 ): string {
-  const raw =
-    env.APP_URL?.trim() ||
-    env.NEXTAUTH_URL?.trim() ||
-    "http://localhost:3000";
+  const explicitAppUrl = env.APP_URL?.trim();
+  if (explicitAppUrl) {
+    const parsed = parseHttpUrl(explicitAppUrl);
+    if (parsed) return parsed;
+  }
 
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.toString().replace(/\/+$/, "");
-    }
-  } catch {
-    // Fall through to safe local default.
+  const nextAuthUrl = env.NEXTAUTH_URL?.trim();
+  if (nextAuthUrl) {
+    const parsed = parseHttpUrl(nextAuthUrl);
+    if (parsed) return parsed;
   }
 
   return "http://localhost:3000";
+}
+
+/**
+ * Returns a strictly sanitized readiness report for the Resend email provider
+ * without exposing API keys, sender addresses, or URLs.
+ */
+export function checkEmailReadiness(
+  env: Record<string, string | undefined> = process.env,
+): EmailReadinessReport {
+  const apiKey = env.RESEND_API_KEY?.trim() ?? "";
+  const from = env.EMAIL_FROM?.trim() ?? "";
+  const explicitAppUrl = env.APP_URL?.trim() ?? "";
+
+  const resendApiKey: EmailReadinessReport["resendApiKey"] = !apiKey
+    ? "missing"
+    : apiKey.startsWith("re_") && apiKey.length >= 10
+      ? "configured"
+      : "invalid";
+
+  const emailFrom: EmailReadinessReport["emailFrom"] = !from
+    ? "missing"
+    : isValidEmailFrom(from)
+      ? "configured"
+      : "invalid";
+
+  const appUrl: EmailReadinessReport["appUrl"] = !explicitAppUrl
+    ? "fallback"
+    : parseHttpUrl(explicitAppUrl)
+      ? "configured"
+      : "invalid";
+
+  const hasMissing = resendApiKey === "missing" || emailFrom === "missing";
+  const hasInvalid =
+    resendApiKey === "invalid" ||
+    emailFrom === "invalid" ||
+    appUrl === "invalid";
+
+  const status: EmailReadinessStatus = hasInvalid
+    ? "invalid_config"
+    : hasMissing
+      ? "missing_config"
+      : "configured";
+
+  return { status, resendApiKey, emailFrom, appUrl };
 }
 
 /**
@@ -98,16 +180,14 @@ export function getAppBaseUrl(
 export function readResendConfig(
   env: Record<string, string | undefined> = process.env,
 ): ResendConfig | null {
-  const apiKey = env.RESEND_API_KEY?.trim() ?? "";
-  const from = env.EMAIL_FROM?.trim() ?? "";
-
-  if (!apiKey || !from) {
+  const readiness = checkEmailReadiness(env);
+  if (readiness.status !== "configured") {
     return null;
   }
 
   return {
-    apiKey,
-    from,
+    apiKey: env.RESEND_API_KEY!.trim(),
+    from: env.EMAIL_FROM!.trim(),
     appUrl: getAppBaseUrl(env),
   };
 }
@@ -132,7 +212,7 @@ function getResendClient(apiKey: string): Resend {
 
 function logSanitizedEmailError(
   template: "verification" | "password_reset" | "verification_success",
-  reason: "email_not_configured" | "delivery_failed",
+  reason: "email_not_configured" | "invalid_config" | "delivery_failed",
   error?: unknown,
 ) {
   console.error("[auth-email]", {
@@ -151,13 +231,19 @@ async function sendWithResend(
   message: { to: string; subject: string; text: string; html: string },
   options?: EmailSendOptions,
 ): Promise<EmailDeliveryResult> {
-  const config = readResendConfig(options?.env);
+  const readiness = checkEmailReadiness(options?.env);
 
-  if (!config) {
-    logSanitizedEmailError(template, "email_not_configured");
+  if (readiness.status !== "configured") {
+    logSanitizedEmailError(
+      template,
+      readiness.status === "invalid_config"
+        ? "invalid_config"
+        : "email_not_configured",
+    );
     return { delivered: false, reason: "email_not_configured" };
   }
 
+  const config = readResendConfig(options?.env)!;
   const client = options?.client ?? getResendClient(config.apiKey);
 
   try {

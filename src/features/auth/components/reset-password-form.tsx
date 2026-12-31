@@ -81,6 +81,7 @@ export function ResetPasswordForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setFormError(null);
     setFieldErrors({});
 
@@ -109,6 +110,8 @@ export function ResetPasswordForm({
         return;
       }
 
+      setPassword("");
+      setConfirmPassword("");
       setCompleted(true);
     } catch {
       setFormError("Unable to reset your password right now. Please try again.");

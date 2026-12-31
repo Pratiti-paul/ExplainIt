@@ -16,7 +16,7 @@ export function ResendVerificationForm({
   const [email, setEmail] = useState("");
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [banner, setBanner] = useState<{
-    tone: "success" | "error";
+    tone: "success" | "error" | "warning";
     message: string;
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -45,7 +45,7 @@ export function ResendVerificationForm({
         setBanner({ tone: "error", message: result.message });
       } else {
         setBanner({
-          tone: result.status === "email_unavailable" ? "error" : "success",
+          tone: result.status === "email_unavailable" ? "warning" : "success",
           message: result.message,
         });
       }

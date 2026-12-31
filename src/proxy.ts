@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const PROTECTED_PATH_PREFIXES = [
   "/dashboard",
+  "/courses",
+  "/my-learning",
+  "/instructor",
   "/questions",
   "/communities",
   "/ai-help",
@@ -46,6 +49,9 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
+    "/courses/:path*",
+    "/my-learning/:path*",
+    "/instructor/:path*",
     "/questions/:path*",
     "/communities/:path*",
     "/ai-help/:path*",
