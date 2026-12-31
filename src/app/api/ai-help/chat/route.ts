@@ -6,7 +6,6 @@ import {
 } from "@/features/ai-help/ai-service";
 import {
   AI_HELP_MAX_REQUEST_BYTES,
-  AI_HELP_RATE_LIMIT,
   aiChatRequestSchema,
 } from "@/features/ai-help/validation";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
@@ -25,12 +24,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 2. Per-user fixed-window rate limit (process-local; see Phase 6B notes).
-  const rate = checkRateLimit({
-    key: `ai-help:${user.id}`,
-    limit: AI_HELP_RATE_LIMIT.limit,
-    windowMs: AI_HELP_RATE_LIMIT.windowMs,
-  });
+  // 2. Shared Upstash Redis per-user sliding-window rate limit (fails closed).
+  const rate = await checkRateLimit("aiHelpPerUser", user.id);
+  if (rate.status === "unavailable") {
+    return NextResponse.json(
+      {
+        error: "AI Help is temporarily unavailable. Please try again in a moment.",
+      },
+      {
+        status: 503,
+        headers: { "Retry-After": String(rate.retryAfterSeconds) },
+      },
+    );
+  }
   if (!rate.allowed) {
     return NextResponse.json(
       {

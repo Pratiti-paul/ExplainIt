@@ -27,15 +27,8 @@ export interface ActionResult {
   status?: "email_unavailable";
 }
 
-const REGISTER_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-const REGISTER_MAX_PER_IP = 10;
-
-const RESET_REQUEST_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const RESET_REQUEST_MAX_PER_IP = 10;
-const RESET_REQUEST_MAX_PER_EMAIL = 3;
-
-const RESET_SUBMIT_WINDOW_MS = 15 * 60 * 1000;
-const RESET_SUBMIT_MAX_PER_IP = 10;
+const RATE_LIMIT_UNAVAILABLE_MESSAGE =
+  "This action is temporarily unavailable. Please try again in a moment.";
 
 function getAppBaseUrl(): string {
   const configured =
@@ -49,11 +42,14 @@ export async function registerUserAction(input: unknown): Promise<ActionResult> 
   const requestHeaders = await headers();
   const clientIp = extractClientIp(requestHeaders);
 
-  const ipLimit = checkRateLimit({
-    key: `register:ip:${clientIp}`,
-    limit: REGISTER_MAX_PER_IP,
-    windowMs: REGISTER_WINDOW_MS,
-  });
+  const ipLimit = await checkRateLimit("registerPerIp", clientIp);
+
+  if (ipLimit.status === "unavailable") {
+    return {
+      success: false,
+      message: RATE_LIMIT_UNAVAILABLE_MESSAGE,
+    };
+  }
 
   if (!ipLimit.allowed) {
     return {
@@ -157,11 +153,14 @@ export async function requestPasswordResetAction(
   const requestHeaders = await headers();
   const clientIp = extractClientIp(requestHeaders);
 
-  const ipLimit = checkRateLimit({
-    key: `forgot:ip:${clientIp}`,
-    limit: RESET_REQUEST_MAX_PER_IP,
-    windowMs: RESET_REQUEST_WINDOW_MS,
-  });
+  const ipLimit = await checkRateLimit("forgotPasswordPerIp", clientIp);
+
+  if (ipLimit.status === "unavailable") {
+    return {
+      success: false,
+      message: RATE_LIMIT_UNAVAILABLE_MESSAGE,
+    };
+  }
 
   if (!ipLimit.allowed) {
     return {
@@ -181,11 +180,14 @@ export async function requestPasswordResetAction(
 
   const { email } = parsed.data;
 
-  const emailLimit = checkRateLimit({
-    key: `forgot:email:${email}`,
-    limit: RESET_REQUEST_MAX_PER_EMAIL,
-    windowMs: RESET_REQUEST_WINDOW_MS,
-  });
+  const emailLimit = await checkRateLimit("forgotPasswordPerEmail", email);
+
+  if (emailLimit.status === "unavailable") {
+    return {
+      success: false,
+      message: RATE_LIMIT_UNAVAILABLE_MESSAGE,
+    };
+  }
 
   if (!emailLimit.allowed) {
     // Still return generic response so callers cannot probe account activity.
@@ -291,11 +293,14 @@ export async function resetPasswordAction(
   const requestHeaders = await headers();
   const clientIp = extractClientIp(requestHeaders);
 
-  const ipLimit = checkRateLimit({
-    key: `reset:ip:${clientIp}`,
-    limit: RESET_SUBMIT_MAX_PER_IP,
-    windowMs: RESET_SUBMIT_WINDOW_MS,
-  });
+  const ipLimit = await checkRateLimit("resetPasswordPerIp", clientIp);
+
+  if (ipLimit.status === "unavailable") {
+    return {
+      success: false,
+      message: RATE_LIMIT_UNAVAILABLE_MESSAGE,
+    };
+  }
 
   if (!ipLimit.allowed) {
     return {

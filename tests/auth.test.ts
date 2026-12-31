@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it, beforeEach } from "node:test";
+import { describe, it } from "node:test";
 import {
   hashPassword,
   verifyAgainstDummyHash,
@@ -8,7 +8,8 @@ import {
 import {
   checkRateLimit,
   extractClientIp,
-  resetRateLimitBuckets,
+  RATE_LIMIT_POLICIES,
+  type RateLimitBackend,
 } from "../src/lib/auth/rate-limit.ts";
 import { getSafeCallbackUrl } from "../src/lib/auth/redirect.ts";
 import {
@@ -160,42 +161,42 @@ describe("password reset tokens", () => {
 });
 
 describe("rate limiting", () => {
-  beforeEach(() => {
-    resetRateLimitBuckets();
-  });
-
-  it("blocks requests exceeding the limit and resets after the window", () => {
+  it("blocks requests exceeding the limit and returns Retry-After", async () => {
     const start = 1_700_000_000_000;
-    const first = checkRateLimit({
-      key: "login:test",
-      limit: 2,
-      windowMs: 10_000,
-      now: start,
-    });
-    const second = checkRateLimit({
-      key: "login:test",
-      limit: 2,
-      windowMs: 10_000,
-      now: start + 1_000,
-    });
-    const third = checkRateLimit({
-      key: "login:test",
-      limit: 2,
-      windowMs: 10_000,
-      now: start + 2_000,
-    });
-    const afterWindow = checkRateLimit({
-      key: "login:test",
-      limit: 2,
-      windowMs: 10_000,
-      now: start + 11_000,
-    });
+    const counts = new Map<string, number>();
+    const backend: RateLimitBackend = {
+      async limit(policyName, hashedId) {
+        const key = `${policyName}:${hashedId}`;
+        const next = (counts.get(key) ?? 0) + 1;
+        counts.set(key, next);
+        const policy = RATE_LIMIT_POLICIES[policyName];
+        return {
+          success: next <= policy.limit,
+          remaining: Math.max(0, policy.limit - next),
+          reset: start + policy.windowMs,
+        };
+      },
+    };
 
-    assert.equal(first.allowed, true);
-    assert.equal(second.allowed, true);
-    assert.equal(third.allowed, false);
-    assert.ok(third.retryAfterSeconds > 0);
-    assert.equal(afterWindow.allowed, true);
+    for (let i = 0; i < RATE_LIMIT_POLICIES.forgotPasswordPerEmail.limit; i += 1) {
+      const res = await checkRateLimit(
+        "forgotPasswordPerEmail",
+        "student@example.com",
+        { backend, now: start },
+      );
+      assert.equal(res.allowed, true);
+      assert.equal(res.status, "allowed");
+    }
+
+    const blocked = await checkRateLimit(
+      "forgotPasswordPerEmail",
+      "student@example.com",
+      { backend, now: start },
+    );
+    assert.equal(blocked.allowed, false);
+    assert.equal(blocked.status, "limited");
+    assert.equal(blocked.remaining, 0);
+    assert.ok(blocked.retryAfterSeconds > 0);
   });
 
   it("extracts client IP safely from proxy headers", () => {

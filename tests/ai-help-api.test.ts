@@ -41,7 +41,8 @@ import {
 } from "../src/features/ai-help/validation.ts";
 import {
   checkRateLimit,
-  resetRateLimitBuckets,
+  RATE_LIMIT_POLICIES,
+  type RateLimitBackend,
 } from "../src/lib/auth/rate-limit.ts";
 
 async function readStreamToString(
@@ -589,35 +590,39 @@ describe("ai-help Groq service optimization (mocked, no credits used)", () => {
     assert.equal(netErr.httpStatus, 503);
   });
 
-  it("enforces per-user AI Help rate limits and clean retry state updates", () => {
-    resetRateLimitBuckets();
+  it("enforces per-user AI Help rate limits and clean retry state updates", async () => {
+    const counts = new Map<string, number>();
+    const backend: RateLimitBackend = {
+      async limit(policyName, hashedId) {
+        const key = `${policyName}:${hashedId}`;
+        const next = (counts.get(key) ?? 0) + 1;
+        counts.set(key, next);
+        const policy = RATE_LIMIT_POLICIES[policyName];
+        return {
+          success: next <= policy.limit,
+          remaining: Math.max(0, policy.limit - next),
+          reset: 1000 + policy.windowMs,
+        };
+      },
+    };
+
     for (let i = 0; i < 20; i += 1) {
       assert.equal(
-        checkRateLimit({
-          key: "ai-help:u1",
-          limit: 20,
-          windowMs: 60_000,
-          now: 1000,
-        }).allowed,
+        (await checkRateLimit("aiHelpPerUser", "u1", { backend, now: 1000 }))
+          .allowed,
         true,
       );
     }
+    const blocked = await checkRateLimit("aiHelpPerUser", "u1", {
+      backend,
+      now: 1000,
+    });
+    assert.equal(blocked.allowed, false);
+    assert.equal(blocked.status, "limited");
+    assert.ok(blocked.retryAfterSeconds > 0);
     assert.equal(
-      checkRateLimit({
-        key: "ai-help:u1",
-        limit: 20,
-        windowMs: 60_000,
-        now: 1000,
-      }).allowed,
-      false,
-    );
-    assert.equal(
-      checkRateLimit({
-        key: "ai-help:u2",
-        limit: 20,
-        windowMs: 60_000,
-        now: 1000,
-      }).allowed,
+      (await checkRateLimit("aiHelpPerUser", "u2", { backend, now: 1000 }))
+        .allowed,
       true,
     );
 

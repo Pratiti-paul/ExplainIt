@@ -62,6 +62,10 @@ export function LoginForm({
           setFormError(
             "Too many sign-in attempts. Please wait a few minutes and try again.",
           );
+        } else if (result.error === "RATE_LIMIT_UNAVAILABLE") {
+          setFormError(
+            "Sign-in is temporarily unavailable. Please try again in a moment.",
+          );
         } else {
           setFormError("Invalid email address or password.");
         }

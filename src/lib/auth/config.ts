@@ -8,10 +8,6 @@ import { loginSchema } from "./validation";
 const SHORT_SESSION_MAX_AGE_SECONDS = 24 * 60 * 60; // 24 hours
 const LONG_SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days
 
-const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const LOGIN_RATE_LIMIT_PER_EMAIL = 10;
-const LOGIN_RATE_LIMIT_PER_IP = 30;
-
 const isProduction = process.env.NODE_ENV === "production";
 
 export const SESSION_COOKIE_NAME = isProduction
@@ -73,16 +69,17 @@ export const authOptions: NextAuthOptions = {
           (typeof realIp === "string" ? realIp.trim() : undefined) ||
           "unknown";
 
-        const ipCheck = checkRateLimit({
-          key: `login:ip:${clientIp}`,
-          limit: LOGIN_RATE_LIMIT_PER_IP,
-          windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
-        });
-        const emailCheck = checkRateLimit({
-          key: `login:email:${email}`,
-          limit: LOGIN_RATE_LIMIT_PER_EMAIL,
-          windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
-        });
+        const [ipCheck, emailCheck] = await Promise.all([
+          checkRateLimit("loginPerIp", clientIp),
+          checkRateLimit("loginPerEmail", email),
+        ]);
+
+        if (
+          ipCheck.status === "unavailable" ||
+          emailCheck.status === "unavailable"
+        ) {
+          throw new Error("RATE_LIMIT_UNAVAILABLE");
+        }
 
         if (!ipCheck.allowed || !emailCheck.allowed) {
           throw new Error("RATE_LIMITED");
