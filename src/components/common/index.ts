@@ -1,3 +1,4 @@
+export { BackToTop } from "./back-to-top";
 export { BrandLogo, type BrandLogoProps } from "./brand-logo";
 export {
   MarkdownContent,

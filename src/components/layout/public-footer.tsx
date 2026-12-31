@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandLogo } from "@/components/common";
+import { BackToTop, BrandLogo } from "@/components/common";
 import { FOOTER_NAV_COLUMNS } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 
@@ -47,6 +47,7 @@ export function PublicFooter() {
           </p>
         </div>
       </div>
+      <BackToTop />
     </footer>
   );
 }

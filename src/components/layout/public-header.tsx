@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { BrandLogo, NavItem } from "@/components/common";
 import {
   buttonVariants,
@@ -10,19 +16,75 @@ import {
   MenuIcon,
 } from "@/components/ui";
 import { PUBLIC_NAV_LINKS } from "@/config/navigation";
+import {
+  isPublicNavRouteActive,
+  navIdFromHash,
+  resolveActivePublicSection,
+  type PublicSectionNavId,
+  type SectionBounds,
+} from "@/lib/navigation/scroll-spy";
 
-function isPublicNavActive(pathname: string, id: string, href: string): boolean {
-  if (id === "home") return pathname === "/";
-  if (href.startsWith("#")) return false;
-  return pathname === href || pathname.startsWith(`${href}/`);
+const STICKY_HEADER_HEIGHT = 64;
+const OBSERVED_SECTION_IDS = ["features", "how-it-works", "about"] as const;
+
+function readSectionBounds(): SectionBounds[] {
+  const result: SectionBounds[] = [];
+  for (const id of OBSERVED_SECTION_IDS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const rect = el.getBoundingClientRect();
+    const top = rect.top + window.scrollY;
+    result.push({
+      id,
+      top,
+      bottom: top + rect.height,
+    });
+  }
+  return result;
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export function PublicHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeHomeSection, setActiveHomeSection] =
+    useState<PublicSectionNavId>("home");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const lockedNavRef = useRef<{
+    target: PublicSectionNavId;
+    timer: number;
+  } | null>(null);
 
+  const clearScrollLock = useCallback(() => {
+    if (lockedNavRef.current) {
+      window.clearTimeout(lockedNavRef.current.timer);
+      lockedNavRef.current = null;
+    }
+  }, []);
+
+  const updateActiveSection = useCallback(() => {
+    if (pathname !== "/") return;
+    if (lockedNavRef.current) return;
+
+    const headerHeight =
+      headerRef.current?.getBoundingClientRect().height ?? STICKY_HEADER_HEIGHT;
+    const sections = readSectionBounds();
+    const next = resolveActivePublicSection({
+      scrollY: window.scrollY,
+      viewportHeight: window.innerHeight,
+      documentHeight: document.documentElement.scrollHeight,
+      headerHeight,
+      sections,
+    });
+    setActiveHomeSection((prev) => (prev === next ? prev : next));
+  }, [pathname]);
+
+  // Close mobile menu on Escape or outside click.
   useEffect(() => {
     if (!mobileOpen) return;
 
@@ -50,6 +112,155 @@ export function PublicHeader() {
     };
   }, [mobileOpen]);
 
+  // Scroll spy active navigation on the homepage (/).
+  useEffect(() => {
+    if (pathname !== "/") {
+      clearScrollLock();
+      return;
+    }
+
+    let rafId: number | null = null;
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updateActiveSection();
+      });
+    };
+
+    const handleHashChange = () => {
+      clearScrollLock();
+      const targetId = navIdFromHash(window.location.hash);
+      if (window.location.hash) {
+        setActiveHomeSection(targetId);
+      } else {
+        scheduleUpdate();
+      }
+    };
+
+    const handleManualInterrupt = () => {
+      if (lockedNavRef.current) {
+        clearScrollLock();
+        scheduleUpdate();
+      }
+    };
+
+    const handleScrollEnd = () => {
+      if (lockedNavRef.current) {
+        clearScrollLock();
+        scheduleUpdate();
+      }
+    };
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(scheduleUpdate, {
+            rootMargin: `-${STICKY_HEADER_HEIGHT}px 0px -30% 0px`,
+            threshold: [0, 0.1, 0.5, 1],
+          })
+        : null;
+
+    if (observer) {
+      for (const id of OBSERVED_SECTION_IDS) {
+        const el = document.getElementById(id);
+        if (el) observer.observe(el);
+      }
+    }
+
+    // Initial sync respects direct hash navigation (e.g. /communities -> /#features).
+    const initialRaf = window.requestAnimationFrame(() => {
+      if (window.location.hash) {
+        const hashId = window.location.hash.slice(1);
+        const el = document.getElementById(hashId);
+        if (el) {
+          setActiveHomeSection(navIdFromHash(window.location.hash));
+          return;
+        }
+      }
+      updateActiveSection();
+    });
+
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+    window.addEventListener("hashchange", handleHashChange);
+    window.addEventListener("popstate", handleHashChange);
+    window.addEventListener("wheel", handleManualInterrupt, { passive: true });
+    window.addEventListener("touchstart", handleManualInterrupt, {
+      passive: true,
+    });
+    window.addEventListener("scrollend", handleScrollEnd);
+
+    return () => {
+      window.cancelAnimationFrame(initialRaf);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      clearScrollLock();
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("hashchange", handleHashChange);
+      window.removeEventListener("popstate", handleHashChange);
+      window.removeEventListener("wheel", handleManualInterrupt);
+      window.removeEventListener("touchstart", handleManualInterrupt);
+      window.removeEventListener("scrollend", handleScrollEnd);
+    };
+  }, [pathname, updateActiveSection, clearScrollLock]);
+
+  function lockSectionDuringSmoothScroll(target: PublicSectionNavId) {
+    clearScrollLock();
+    setActiveHomeSection(target);
+    const timer = window.setTimeout(() => {
+      lockedNavRef.current = null;
+      updateActiveSection();
+    }, 650);
+    lockedNavRef.current = { target, timer };
+  }
+
+  function handleNavClick(
+    event: ReactMouseEvent<HTMLElement>,
+    itemId: string,
+    href: string,
+  ) {
+    if (pathname !== "/") {
+      setMobileOpen(false);
+      return;
+    }
+
+    const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
+
+    if (itemId === "home") {
+      event.preventDefault();
+      if (window.location.hash || window.location.pathname !== "/") {
+        window.history.pushState(null, "", "/");
+      }
+      lockSectionDuringSmoothScroll("home");
+      window.scrollTo({ top: 0, behavior });
+      setMobileOpen(false);
+      return;
+    }
+
+    if (href.startsWith("#")) {
+      const targetEl = document.getElementById(href.slice(1));
+      if (!targetEl) return;
+
+      event.preventDefault();
+      const headerHeight =
+        headerRef.current?.getBoundingClientRect().height ??
+        STICKY_HEADER_HEIGHT;
+      const targetTop = Math.max(
+        0,
+        targetEl.getBoundingClientRect().top + window.scrollY - headerHeight,
+      );
+
+      if (window.location.hash !== href) {
+        window.history.pushState(null, "", href);
+      }
+
+      lockSectionDuringSmoothScroll(navIdFromHash(href));
+      window.scrollTo({ top: targetTop, behavior });
+      setMobileOpen(false);
+    }
+  }
+
   return (
     <header
       ref={headerRef}
@@ -63,7 +274,14 @@ export function PublicHeader() {
       </a>
 
       <div className="mx-auto flex h-16 w-full max-w-[var(--container-page)] items-center justify-between gap-4 px-[var(--space-page-x)] md:grid md:grid-cols-[1fr_auto_1fr] md:items-center md:gap-4">
-        <div className="flex items-center md:justify-self-start">
+        <div
+          className="flex items-center md:justify-self-start"
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("a")) {
+              handleNavClick(event, "home", "/");
+            }
+          }}
+        >
           <BrandLogo href="/" />
         </div>
 
@@ -77,14 +295,27 @@ export function PublicHeader() {
                 ? `/${item.href}`
                 : item.href;
             return (
-              <NavItem
+              <div
                 key={item.id}
-                href={href}
-                label={item.label}
-                active={isPublicNavActive(pathname, item.id, item.href)}
-                variant="header"
-                className="whitespace-nowrap"
-              />
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest("a")) {
+                    handleNavClick(event, item.id, item.href);
+                  }
+                }}
+              >
+                <NavItem
+                  href={href}
+                  label={item.label}
+                  active={isPublicNavRouteActive(
+                    pathname,
+                    item.id,
+                    item.href,
+                    activeHomeSection,
+                  )}
+                  variant="header"
+                  className="whitespace-nowrap"
+                />
+              </div>
             );
           })}
         </nav>
@@ -141,14 +372,27 @@ export function PublicHeader() {
                   ? `/${item.href}`
                   : item.href;
               return (
-                <NavItem
+                <div
                   key={item.id}
-                  href={href}
-                  label={item.label}
-                  active={isPublicNavActive(pathname, item.id, item.href)}
-                  variant="sidebar"
-                  onNavigate={() => setMobileOpen(false)}
-                />
+                  onClick={(event) => {
+                    if ((event.target as HTMLElement).closest("a")) {
+                      handleNavClick(event, item.id, item.href);
+                    }
+                  }}
+                >
+                  <NavItem
+                    href={href}
+                    label={item.label}
+                    active={isPublicNavRouteActive(
+                      pathname,
+                      item.id,
+                      item.href,
+                      activeHomeSection,
+                    )}
+                    variant="sidebar"
+                    onNavigate={() => setMobileOpen(false)}
+                  />
+                </div>
               );
             })}
           </nav>

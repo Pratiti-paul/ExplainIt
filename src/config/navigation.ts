@@ -35,7 +35,6 @@ export interface WorkflowStepItem {
 export const PUBLIC_NAV_LINKS: readonly NavLinkItem[] = [
   { id: "home", label: "Home", href: "/" },
   { id: "explore", label: "Explore", href: "#features" },
-  { id: "communities", label: "Communities", href: "/communities" },
   { id: "about", label: "About", href: "#about" },
 ] as const;
 
