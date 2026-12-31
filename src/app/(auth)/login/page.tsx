@@ -29,7 +29,14 @@ export default async function LoginPage({
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Sign in to continue explaining, learning, and collaborating with your communities."
+      subtitle="Pick up where you left off and keep moving towards your learning goals."
+      aside={{
+        heading: "Make learning progress. Every day.",
+        description:
+          "A personalized space to learn new skills, explore structured courses, get help when you're stuck, and grow through shared knowledge.",
+        processStrip: "learn → explore → practice → grow",
+        footer: "Your learning journey, organized in one place.",
+      }}
       footer={
         <>
           New to ExplainIt?{" "}

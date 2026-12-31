@@ -1,14 +1,22 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandLogo } from "@/components/common";
-import { Badge, Card, CheckCircleIcon } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { siteConfig } from "@/config/site";
+
+export interface AuthShellAsideCopy {
+  heading: string;
+  description: string;
+  processStrip: string;
+  footer: string;
+}
 
 export interface AuthShellProps {
   title: string;
   subtitle: string;
   children: ReactNode;
   footer?: ReactNode;
+  aside?: AuthShellAsideCopy;
 }
 
 export function AuthShell({
@@ -16,7 +24,18 @@ export function AuthShell({
   subtitle,
   children,
   footer,
+  aside,
 }: AuthShellProps) {
+  const asideHeading = aside?.heading ?? siteConfig.tagline;
+  const asideDescription =
+    aside?.description ??
+    "Join a calm, academic workspace built for asking better questions, articulating ideas clearly, and verifying understanding together.";
+  const asideProcess =
+    aside?.processStrip ?? "question → explanation → review → mastery";
+  const asideFooter =
+    aside?.footer ??
+    "Protected with hashed credentials, HTTP-only session cookies, and single-use password recovery tokens.";
+
   return (
     <div className="flex min-h-screen flex-col bg-surface text-ink">
       <header className="border-b border-border-subtle bg-surface/92">
@@ -38,27 +57,19 @@ export function AuthShell({
           className="hidden flex-col justify-between rounded-xl border border-border bg-blush/55 p-10 lg:flex"
         >
           <div className="flex flex-col items-start gap-5">
-            <Badge variant="success">
-              <CheckCircleIcon className="size-3.5" />
-              Editorial Scholar
-            </Badge>
             <h2 className="font-display text-display-lg font-bold text-primary">
-              {siteConfig.tagline}
+              {asideHeading}
             </h2>
             <p className="max-w-md text-body text-ink-muted">
-              Join a calm, academic workspace built for asking better questions,
-              articulating ideas clearly, and verifying understanding together.
+              {asideDescription}
             </p>
           </div>
 
           <div className="mt-12 flex flex-col gap-4 border-t border-border-strong/35 pt-6">
             <div className="rounded-md border border-border bg-surface-elevated/85 px-4 py-3 font-mono text-code text-primary">
-              question &rarr; explanation &rarr; review &rarr; mastery
+              {asideProcess}
             </div>
-            <p className="text-caption text-ink-subtle">
-              Protected with hashed credentials, HTTP-only session cookies, and
-              single-use password recovery tokens.
-            </p>
+            <p className="text-caption text-ink-subtle">{asideFooter}</p>
           </div>
         </aside>
 
