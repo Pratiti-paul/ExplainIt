@@ -6,11 +6,6 @@ ExplainIt is a collaborative learning platform designed to help learners build d
 
 It brings learning resources, interactive communities, progress tracking, and intelligent support together in one organized workspace.
 
-<p align="center">
-  <a href="https://explain-it-dusky.vercel.app">Live Demo</a> ·
-  <a href="https://github.com/Pratiti-paul">GitHub</a>
-</p>
-
 ---
 
 ## Overview
