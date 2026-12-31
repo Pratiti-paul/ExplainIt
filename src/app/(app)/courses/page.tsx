@@ -76,16 +76,28 @@ export default async function CoursesPage({ searchParams }: CoursesPageProps) {
           title="Explore Courses"
           description="Discover structured learning experiences, build new skills and learn at your own pace."
         />
-        <Link
-          href="/instructor/courses"
-          className={buttonVariants({
-            variant: "outline",
-            size: "sm",
-            className: "shrink-0 self-start sm:self-auto",
-          })}
-        >
-          Manage Courses
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link
+            href="/my-learning"
+            className={buttonVariants({
+              variant: "outline",
+              size: "sm",
+              className: "shrink-0",
+            })}
+          >
+            My Learning
+          </Link>
+          <Link
+            href="/instructor/courses"
+            className={buttonVariants({
+              variant: "outline",
+              size: "sm",
+              className: "shrink-0",
+            })}
+          >
+            Manage Courses
+          </Link>
+        </div>
       </div>
 
       <Suspense

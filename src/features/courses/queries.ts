@@ -56,6 +56,7 @@ const COURSE_DETAIL_SELECT = {
   difficulty: true,
   thumbnail: true,
   estimatedDuration: true,
+  instructorId: true,
   createdAt: true,
   instructor: {
     select: {

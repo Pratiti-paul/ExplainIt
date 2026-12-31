@@ -242,6 +242,7 @@ export interface RawCourseDetailRecord {
   difficulty: CourseDifficultyDb;
   thumbnail: string | null;
   estimatedDuration: string;
+  instructorId: string;
   createdAt: Date;
   instructor: {
     name: string;
@@ -333,6 +334,7 @@ export function mapCourseDetailRecord(
     difficultyDb: record.difficulty,
     thumbnail: record.thumbnail,
     estimatedDuration: record.estimatedDuration,
+    instructorId: record.instructorId,
     instructor: {
       name: record.instructor.name,
       username: record.instructor.username,

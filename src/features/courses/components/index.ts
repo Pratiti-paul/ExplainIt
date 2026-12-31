@@ -22,3 +22,7 @@ export {
   FeaturedCourse,
   type FeaturedCourseProps,
 } from "./featured-course";
+export {
+  LessonReader,
+  type LessonReaderProps,
+} from "./lesson-reader";

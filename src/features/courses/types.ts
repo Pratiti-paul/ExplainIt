@@ -67,6 +67,7 @@ export interface CourseSummary {
 
 export interface CourseDetail extends CourseSummary {
   description: string;
+  instructorId: string;
   modules: readonly CourseModule[];
 }
 

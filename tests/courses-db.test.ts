@@ -141,6 +141,7 @@ describe("published-only Prisma filters and record mappers", () => {
       difficulty: "INTERMEDIATE",
       thumbnail: "https://example.com/cover.png",
       estimatedDuration: "18 hours",
+      instructorId: "inst-1",
       createdAt: new Date("2026-12-30T10:00:00Z"),
       instructor: {
         name: "Dr. Meera",

@@ -25,6 +25,7 @@ export async function getDashboardData(
 
   try {
     const [
+      coursesEnrolled,
       questionsAsked,
       answersContributed,
       communitiesJoined,
@@ -35,6 +36,9 @@ export async function getDashboardData(
       windowAnswers,
       windowMemberships,
     ] = await Promise.all([
+      prisma.enrollment.count({
+        where: { userId, course: { isPublished: true } },
+      }),
       prisma.question.count({ where: { authorId: userId } }),
       prisma.answer.count({ where: { authorId: userId } }),
       prisma.communityMember.count({ where: { userId } }),
@@ -141,8 +145,7 @@ export async function getDashboardData(
 
     return {
       stats: {
-        // Course enrolment persistence is not implemented yet.
-        coursesEnrolled: null,
+        coursesEnrolled,
         questionsAsked,
         answersContributed,
         communitiesJoined,

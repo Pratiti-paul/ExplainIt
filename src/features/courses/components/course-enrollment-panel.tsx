@@ -1,22 +1,77 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Badge, Button, Card, CheckCircleIcon, NavGlyph } from "@/components/ui";
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  Badge,
+  Button,
+  buttonVariants,
+  Card,
+  CheckCircleIcon,
+  NavGlyph,
+} from "@/components/ui";
+import { enrollInCourseAction } from "../enrollment-actions";
+import type { CourseProgressSummary } from "../enrollment-utils";
 
 export interface CourseEnrollmentPanelProps {
+  courseId: string;
+  courseSlug: string;
   courseTitle: string;
   difficulty: string;
   durationLabel: string;
   lessonCount: number;
+  isEnrolled: boolean;
+  isInstructor: boolean;
+  progress: CourseProgressSummary;
+  resumeLessonId: string | null;
 }
 
 export function CourseEnrollmentPanel({
+  courseId,
+  courseSlug,
   courseTitle,
   difficulty,
   durationLabel,
   lessonCount,
+  isEnrolled: initialEnrolled,
+  isInstructor,
+  progress,
+  resumeLessonId: initialResumeLessonId,
 }: CourseEnrollmentPanelProps) {
-  const [previewNoticeOpen, setPreviewNoticeOpen] = useState(false);
+  const router = useRouter();
+  const [isEnrolled, setIsEnrolled] = useState(initialEnrolled);
+  const [resumeLessonId, setResumeLessonId] = useState(initialResumeLessonId);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleEnroll() {
+    if (busy || isEnrolled || isInstructor) return;
+    setBusy(true);
+    setError(null);
+
+    try {
+      const result = await enrollInCourseAction({ courseId });
+      if (!result.ok) {
+        setError(result.error ?? "Unable to enroll right now.");
+        return;
+      }
+
+      setIsEnrolled(true);
+      if (result.data?.resumeLessonId) {
+        setResumeLessonId(result.data.resumeLessonId);
+      }
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const continueHref = resumeLessonId
+    ? `/courses/${courseSlug}/learn/${resumeLessonId}`
+    : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -25,17 +80,33 @@ export function CourseEnrollmentPanel({
           <span className="font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-secondary">
             Self-paced course
           </span>
-          <Badge variant="blush" className="font-mono">
-            Preview
-          </Badge>
+          {isEnrolled ? (
+            <Badge variant="success" className="font-mono">
+              <CheckCircleIcon className="size-3" />
+              Enrolled
+            </Badge>
+          ) : isInstructor ? (
+            <Badge variant="blush" className="font-mono">
+              Your Course
+            </Badge>
+          ) : null}
         </div>
 
         <h2 className="mt-2 font-display text-display-sm font-bold text-ink-heading">
-          Ready to begin?
+          {isEnrolled
+            ? progress.isComplete
+              ? "Course completed"
+              : "Keep learning"
+            : isInstructor
+              ? "Instructor view"
+              : "Ready to begin?"}
         </h2>
         <p className="mt-1.5 text-body-sm text-ink-muted">
-          Follow {courseTitle} step by step with structured readings, exercises,
-          and applied checks.
+          {isEnrolled
+            ? `You're enrolled in ${courseTitle}. Pick up right where you left off.`
+            : isInstructor
+              ? "You are the instructor of this course, so student self-enrollment is disabled."
+              : `Follow ${courseTitle} step by step with structured readings, exercises, and applied checks.`}
         </p>
 
         <dl className="mt-4 divide-y divide-border-subtle border-y border-border-subtle text-body-sm">
@@ -44,7 +115,7 @@ export function CourseEnrollmentPanel({
             <dd className="font-medium text-ink-heading">{difficulty}</dd>
           </div>
           <div className="flex items-center justify-between py-2.5">
-            <dt className="text-ink-muted">Lessons</dt>
+            <dt className="text-ink-muted">Published lessons</dt>
             <dd className="font-mono text-ink-heading">{lessonCount}</dd>
           </div>
           <div className="flex items-center justify-between py-2.5">
@@ -53,33 +124,63 @@ export function CourseEnrollmentPanel({
           </div>
         </dl>
 
-        <Button
-          type="button"
-          variant="primary"
-          size="md"
-          onClick={() => setPreviewNoticeOpen(true)}
-          className="mt-5 w-full cursor-pointer"
-        >
-          Enroll in Course
-        </Button>
-
-        {previewNoticeOpen ? (
-          <p
-            role="status"
-            aria-live="polite"
-            className="mt-3 flex items-start gap-2 rounded-md border border-border bg-blush/35 px-3 py-2.5 text-caption leading-relaxed text-primary"
+        {error ? (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg border border-error-border bg-error-soft px-3 py-2.5 text-caption text-error"
           >
-            <CheckCircleIcon className="mt-0.5 size-3.5 shrink-0" />
-            <span>
-              Enrolment is preview-only in this phase. Saved enrolments and
-              lesson completion will be connected in a future update.
-            </span>
-          </p>
-        ) : (
-          <p className="mt-2.5 text-center font-mono text-[0.6875rem] text-ink-subtle">
-            UI preview &middot; no enrolment saved yet
-          </p>
-        )}
+            <AlertCircleIcon className="mt-0.5 size-3.5 shrink-0" />
+            <p>{error}</p>
+          </div>
+        ) : null}
+
+        <div className="mt-5 flex flex-col gap-2">
+          {isEnrolled ? (
+            continueHref ? (
+              <Link
+                href={continueHref}
+                className={buttonVariants({
+                  variant: "primary",
+                  size: "md",
+                  className: "w-full justify-center",
+                })}
+              >
+                <span>
+                  {progress.completedCount > 0
+                    ? "Continue Learning"
+                    : "Start Learning"}
+                </span>
+                <ArrowRightIcon className="size-4" />
+              </Link>
+            ) : (
+              <p className="rounded-lg border border-border bg-surface px-3 py-2.5 text-center text-caption text-ink-muted">
+                No published lessons are available yet.
+              </p>
+            )
+          ) : isInstructor ? (
+            <Link
+              href={`/instructor/courses/${courseId}`}
+              className={buttonVariants({
+                variant: "outline",
+                size: "md",
+                className: "w-full justify-center",
+              })}
+            >
+              Manage Course
+            </Link>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              disabled={busy}
+              onClick={handleEnroll}
+              className="w-full cursor-pointer"
+            >
+              {busy ? "Enrolling..." : "Enroll in Course"}
+            </Button>
+          )}
+        </div>
       </Card>
 
       <Card variant="subtle" className="p-5">
@@ -97,18 +198,36 @@ export function CourseEnrollmentPanel({
 
         <div className="mt-4">
           <div className="flex items-center justify-between text-caption">
-            <span className="text-ink-muted">Not enrolled yet</span>
-            <span className="font-mono text-ink-subtle">0 / {lessonCount}</span>
+            <span className="text-ink-muted">
+              {isEnrolled
+                ? progress.isComplete
+                  ? "Completed"
+                  : `${progress.percentage}% complete`
+                : "Not enrolled yet"}
+            </span>
+            <span className="font-mono text-ink-subtle">
+              {progress.completedCount} / {lessonCount}
+            </span>
           </div>
           <div
-            aria-hidden="true"
+            role="progressbar"
+            aria-valuenow={isEnrolled ? progress.percentage : 0}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Course completion progress"
             className="mt-2 h-2 w-full overflow-hidden rounded-pill bg-border-subtle"
           >
-            <div className="h-full w-0 rounded-pill bg-primary" />
+            <div
+              style={{ width: `${isEnrolled ? progress.percentage : 0}%` }}
+              className="h-full rounded-pill bg-primary transition-all duration-[var(--duration-normal)]"
+            />
           </div>
           <p className="mt-3 text-caption leading-relaxed text-ink-muted">
-            Once enrolment is enabled, your completed lessons and milestones will
-            appear here.
+            {isEnrolled
+              ? progress.isComplete
+                ? "You have completed every published lesson in this course."
+                : "Mark lessons complete as you learn to track your progress."
+              : "Enroll to track your completed lessons and resume where you left off."}
           </p>
         </div>
       </Card>

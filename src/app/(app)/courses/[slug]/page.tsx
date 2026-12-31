@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { MarkdownContent } from "@/components/common";
 import { Avatar, Badge, Card } from "@/components/ui";
 import {
   CourseCover,
   CourseCurriculum,
   CourseEnrollmentPanel,
 } from "@/features/courses/components";
+import { getEnrollmentStatusForCourse } from "@/features/courses/enrollment-service";
 import { getPublishedCourseBySlug } from "@/features/courses/queries";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 
@@ -34,12 +36,22 @@ export default async function CourseDetailPage({
   params,
 }: CourseDetailPageProps) {
   const { slug } = await params;
-  await requireAuthenticatedUser(`/courses/${slug}`);
+  const user = await requireAuthenticatedUser(`/courses/${slug}`);
 
   const course = await getPublishedCourseBySlug(slug);
   if (!course) {
     notFound();
   }
+
+  const orderedPublishedLessonIds = course.modules.flatMap((mod) =>
+    mod.lessons.map((lesson) => lesson.id),
+  );
+  const enrollment = await getEnrollmentStatusForCourse(
+    user.id,
+    course.id,
+    course.instructorId,
+    orderedPublishedLessonIds,
+  );
 
   return (
     <div className="flex flex-col gap-8">
@@ -65,6 +77,11 @@ export default async function CourseDetailPage({
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="blush">{course.category}</Badge>
               <Badge variant="outline">{course.difficulty}</Badge>
+              {enrollment.isEnrolled ? (
+                <Badge variant="success" className="font-mono">
+                  Enrolled
+                </Badge>
+              ) : null}
             </div>
 
             <h1 className="font-display text-display-lg font-bold leading-tight text-ink-heading">
@@ -109,7 +126,7 @@ export default async function CourseDetailPage({
       {/* Main content + sidebar enrolment panel */}
       <div className="grid gap-8 lg:grid-cols-[1fr_21rem] lg:items-start">
         <div className="flex flex-col gap-8">
-          {/* Course overview */}
+          {/* Course overview (rendered safely as rich Markdown) */}
           <section
             aria-labelledby="overview-heading"
             className="flex flex-col gap-3"
@@ -120,9 +137,9 @@ export default async function CourseDetailPage({
             >
               Course Overview
             </h2>
-            <p className="max-w-3xl whitespace-pre-line text-body leading-relaxed text-ink">
-              {course.description}
-            </p>
+            <Card className="p-5 sm:p-7">
+              <MarkdownContent content={course.description} />
+            </Card>
           </section>
 
           {/* Course curriculum */}
@@ -147,7 +164,12 @@ export default async function CourseDetailPage({
             </div>
 
             {course.modules.length > 0 ? (
-              <CourseCurriculum modules={course.modules} />
+              <CourseCurriculum
+                modules={course.modules}
+                courseSlug={course.slug}
+                isEnrolled={enrollment.isEnrolled}
+                completedLessonIds={enrollment.completedLessonIds}
+              />
             ) : (
               <Card variant="subtle" className="p-6 text-center">
                 <p className="font-display text-[1.0625rem] font-bold text-ink-heading">
@@ -192,16 +214,22 @@ export default async function CourseDetailPage({
           </section>
         </div>
 
-        {/* Sticky enrolment CTA & empty-state course progress */}
+        {/* Sticky real enrolment & progress panel */}
         <aside
           aria-label="Course enrolment and progress"
           className="lg:sticky lg:top-24"
         >
           <CourseEnrollmentPanel
+            courseId={course.id}
+            courseSlug={course.slug}
             courseTitle={course.title}
             difficulty={course.difficulty}
             durationLabel={course.estimatedDuration}
             lessonCount={course.lessonCount}
+            isEnrolled={enrollment.isEnrolled}
+            isInstructor={enrollment.isInstructor}
+            progress={enrollment.progress}
+            resumeLessonId={enrollment.resumeLessonId}
           />
         </aside>
       </div>

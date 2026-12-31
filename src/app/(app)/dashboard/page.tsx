@@ -68,9 +68,9 @@ export default async function DashboardPage() {
       id: "courses-enrolled",
       label: "Courses enrolled",
       value: data.stats.coursesEnrolled,
-      caption: "Enrolment coming soon",
+      caption: data.hasLoadError ? "Temporarily unavailable" : "My Learning",
       icon: "courses",
-      href: "/courses",
+      href: "/my-learning",
       accent: "gold",
     },
     {

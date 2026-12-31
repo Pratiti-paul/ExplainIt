@@ -25,7 +25,9 @@ function getPrismaClient(): PrismaClient {
     "communityMember" in existing &&
     "course" in existing &&
     "courseModule" in existing &&
-    "lesson" in existing
+    "lesson" in existing &&
+    "enrollment" in existing &&
+    "lessonCompletion" in existing
   ) {
     return existing;
   }
