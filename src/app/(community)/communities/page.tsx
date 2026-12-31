@@ -6,7 +6,7 @@ import {
   parseCommunityPage,
   parseCommunityScope,
 } from "@/features/communities/query-helpers";
-import { requireAuthenticatedUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Communities",
@@ -24,12 +24,12 @@ export default async function CommunitiesPage({
     page?: string;
   }>;
 }) {
-  const user = await requireAuthenticatedUser("/communities");
+  const user = await getCurrentUser();
 
   const params = await searchParams;
   const query = typeof params.q === "string" ? params.q.trim() : "";
   const category = parseCommunityCategory(params.category);
-  const scope = parseCommunityScope(params.scope);
+  const scope = user ? parseCommunityScope(params.scope) : "all";
   const page = parseCommunityPage(params.page);
 
   const list = await fetchCommunitiesList({
@@ -37,7 +37,7 @@ export default async function CommunitiesPage({
     category,
     scope,
     page,
-    viewerUserId: user.id,
+    viewerUserId: user?.id ?? null,
   });
 
   return (
@@ -50,6 +50,7 @@ export default async function CommunitiesPage({
       query={query}
       category={category}
       scope={scope}
+      isAuthenticated={Boolean(user)}
       loadError={list.status === "error" ? list.message : undefined}
     />
   );

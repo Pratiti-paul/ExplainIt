@@ -22,10 +22,8 @@ export interface CoreModuleItem {
   id: string;
   title: string;
   summary: string;
-  detail: string;
   icon: IconName;
-  tag: string;
-  href?: string;
+  href: string;
 }
 
 export interface WorkflowStepItem {
@@ -36,8 +34,8 @@ export interface WorkflowStepItem {
 
 export const PUBLIC_NAV_LINKS: readonly NavLinkItem[] = [
   { id: "home", label: "Home", href: "/" },
-  { id: "explore", label: "Explore", href: "#modules" },
-  { id: "communities", label: "Communities", href: "#how-it-works" },
+  { id: "explore", label: "Explore", href: "#features" },
+  { id: "communities", label: "Communities", href: "/communities" },
   { id: "about", label: "About", href: "#about" },
 ] as const;
 
@@ -112,82 +110,53 @@ export const INSTRUCTOR_SIDEBAR_ITEMS: readonly NavLinkItem[] = [
 
 export const CORE_MODULES: readonly CoreModuleItem[] = [
   {
+    id: "courses",
+    title: "Courses",
+    summary: "Structured learning and guided lessons.",
+    icon: "courses",
+    href: "/courses",
+  },
+  {
     id: "ask-and-answer",
     title: "Ask & Answer",
-    summary: "Clear questions met with structured, peer-reviewed explanations.",
-    detail:
-      "Move beyond quick snippets with thoughtful write-ups that surface assumptions, trade-offs, and mental models.",
+    summary: "Ask questions and share explanations.",
     icon: "questions",
-    tag: "Q&A",
     href: "/questions",
   },
   {
     id: "communities",
     title: "Communities",
-    summary: "Focused study circles organized by discipline, course, and topic.",
-    detail:
-      "Learn alongside peers working through the same subjects, share curated guides, and build shared clarity.",
+    summary: "Learn and discuss with others.",
     icon: "communities",
-    tag: "Spaces",
     href: "/communities",
   },
   {
     id: "ai-help",
     title: "AI Help",
-    summary: "Guided reasoning support designed to strengthen your own explanation.",
-    detail:
-      "Draft, refine, and pressure-test ideas step by step while keeping human understanding at the center.",
+    summary: "Get help understanding concepts and solving problems.",
     icon: "ai-help",
-    tag: "Assisted",
     href: "/ai-help",
-  },
-  {
-    id: "debug-together",
-    title: "DebugTogether",
-    summary: "Collaborative troubleshooting rooms for real code and thorny bugs.",
-    detail:
-      "Trace failures methodically, annotate root causes, and turn every fixed defect into reusable knowledge.",
-    icon: "debug",
-    tag: "Code",
-  },
-  {
-    id: "thinktank",
-    title: "ThinkTank",
-    summary: "Long-form discussions for architecture, theory, and open problems.",
-    detail:
-      "Compare competing perspectives in a calm, editorial format built for depth rather than noise.",
-    icon: "thinktank",
-    tag: "Dialogs",
-  },
-  {
-    id: "profile-recognition",
-    title: "Profile & Recognition",
-    summary: "A living scholarly record of the ideas you have clarified for others.",
-    detail:
-      "Showcase verified explanations, helpful reviews, and contributions across the communities you support.",
-    icon: "recognition",
-    tag: "Reputation",
   },
 ] as const;
 
 export const HOW_IT_WORKS_STEPS: readonly WorkflowStepItem[] = [
   {
     step: "01",
-    title: "Bring a question or concept",
+    title: "Explore a topic.",
     description:
-      "Start with a challenging topic, an unresolved bug, or an idea you want to articulate more clearly.",
+      "Browse structured courses or jump into a subject you want to understand.",
   },
   {
     step: "02",
-    title: "Explain and refine together",
+    title: "Learn and explain.",
     description:
-      "Write in your own words, receive peer feedback, debug collaboratively, or sharpen drafts with guided AI help.",
+      "Work through lessons, ask questions, and get guided AI help when stuck.",
   },
   {
     step: "03",
-    title: "Verify and build lasting mastery",
+    title: "Share and grow.",
     description:
-      "Capture vetted explanations inside focused communities so future learners benefit from your clarity.",
+      "Contribute clear explanations in communities and learn alongside others.",
   },
 ] as const;
 
@@ -196,34 +165,25 @@ export const FOOTER_NAV_COLUMNS = [
     title: "Platform",
     links: [
       { label: "Home", href: "/" },
-      { label: "Explore Modules", href: "#modules" },
+      { label: "Features", href: "#features" },
       { label: "How It Works", href: "#how-it-works" },
       { label: "Dashboard", href: "/dashboard" },
     ],
   },
   {
-    title: "Learning Spaces",
+    title: "Learning",
     links: [
-      { label: "Ask & Answer", href: "#modules" },
-      { label: "Communities", href: "#modules" },
-      { label: "DebugTogether", href: "#modules" },
-      { label: "ThinkTank", href: "#modules" },
+      { label: "Courses", href: "/courses" },
+      { label: "Ask & Answer", href: "/questions" },
+      { label: "Communities", href: "/communities" },
+      { label: "AI Help", href: "/ai-help" },
     ],
   },
   {
-    title: "Resources",
+    title: "Account",
     links: [
-      { label: "About ExplainIt", href: "#about" },
-      { label: "Editorial Standards", href: "#about" },
-      { label: "Community Guidelines", href: "#about" },
-      { label: "Help Center", href: "#about" },
+      { label: "Login", href: "/login" },
+      { label: "Sign Up", href: "/signup" },
     ],
   },
-] as const;
-
-export const SOCIAL_PLACEHOLDERS = [
-  { id: "github", label: "GitHub" },
-  { id: "x", label: "X" },
-  { id: "linkedin", label: "LinkedIn" },
-  { id: "discord", label: "Discord" },
 ] as const;

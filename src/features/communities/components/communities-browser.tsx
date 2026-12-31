@@ -34,6 +34,7 @@ export interface CommunitiesBrowserProps {
   query: string;
   category: CommunityCategoryFilter;
   scope: CommunityScope;
+  isAuthenticated?: boolean;
   loadError?: string;
 }
 
@@ -46,6 +47,7 @@ export function CommunitiesBrowser({
   query = "",
   category = "All",
   scope = "all",
+  isAuthenticated = true,
   loadError,
 }: CommunitiesBrowserProps) {
   const safeQuery = typeof query === "string" ? query : "";
@@ -96,6 +98,14 @@ export function CommunitiesBrowser({
   const hasActiveFilters =
     safeQuery.trim().length > 0 || category !== "All" || showJoinedOnly;
 
+  function handleOpenCreate() {
+    if (!isAuthenticated) {
+      router.push("/login?callbackUrl=%2Fcommunities");
+      return;
+    }
+    setCreateOpen(true);
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {/* Page Header */}
@@ -109,7 +119,7 @@ export function CommunitiesBrowser({
         <Button
           variant="primary"
           size="md"
-          onClick={() => setCreateOpen(true)}
+          onClick={handleOpenCreate}
           className="w-full shrink-0 cursor-pointer sm:w-auto"
         >
           <PlusIcon className="size-4" />
@@ -118,7 +128,7 @@ export function CommunitiesBrowser({
       </div>
 
       {/* My Communities compact shelf (visible on default browse view) */}
-      {!hasActiveFilters && myCommunities.length > 0 ? (
+      {isAuthenticated && !hasActiveFilters && myCommunities.length > 0 ? (
         <section
           aria-labelledby="my-communities-heading"
           className="flex flex-col gap-3 rounded-card border border-border-subtle bg-surface-subtle/70 p-4 sm:p-5"
@@ -225,32 +235,34 @@ export function CommunitiesBrowser({
           })}
         </div>
 
-        <button
-          type="button"
-          aria-pressed={showJoinedOnly}
-          onClick={() =>
-            navigateWith({ scope: showJoinedOnly ? "all" : "mine", page: 1 })
-          }
-          className={cn(
-            "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-2 self-start rounded-pill border px-3.5 py-1.5 text-body-sm font-medium transition-colors duration-[var(--duration-fast)] lg:self-auto",
-            showJoinedOnly
-              ? "border-secondary bg-secondary text-on-secondary shadow-xs"
-              : "border-border bg-surface-elevated text-primary hover:border-border-strong hover:bg-blush/55",
-          )}
-        >
-          <NavGlyph name="communities" className="size-4" />
-          <span>My Communities</span>
-          <span
+        {isAuthenticated ? (
+          <button
+            type="button"
+            aria-pressed={showJoinedOnly}
+            onClick={() =>
+              navigateWith({ scope: showJoinedOnly ? "all" : "mine", page: 1 })
+            }
             className={cn(
-              "rounded-pill px-1.5 py-0.5 font-mono text-[0.6875rem] leading-none",
+              "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-2 self-start rounded-pill border px-3.5 py-1.5 text-body-sm font-medium transition-colors duration-[var(--duration-fast)] lg:self-auto",
               showJoinedOnly
-                ? "bg-on-secondary/20 text-on-secondary"
-                : "bg-blush text-primary",
+                ? "border-secondary bg-secondary text-on-secondary shadow-xs"
+                : "border-border bg-surface-elevated text-primary hover:border-border-strong hover:bg-blush/55",
             )}
           >
-            {myCommunities.length}
-          </span>
-        </button>
+            <NavGlyph name="communities" className="size-4" />
+            <span>My Communities</span>
+            <span
+              className={cn(
+                "rounded-pill px-1.5 py-0.5 font-mono text-[0.6875rem] leading-none",
+                showJoinedOnly
+                  ? "bg-on-secondary/20 text-on-secondary"
+                  : "bg-blush text-primary",
+              )}
+            >
+              {myCommunities.length}
+            </span>
+          </button>
+        ) : null}
       </div>
 
       {loadError ? (
@@ -296,6 +308,7 @@ export function CommunitiesBrowser({
               <CommunityCard
                 key={`${community.id}-${community.isMember}-${community.memberCount}-${community.viewerRole ?? "none"}`}
                 community={community}
+                isAuthenticated={isAuthenticated}
               />
             ))}
           </div>
@@ -344,7 +357,7 @@ export function CommunitiesBrowser({
             <Button
               variant="primary"
               size="sm"
-              onClick={() => setCreateOpen(true)}
+              onClick={handleOpenCreate}
               className="cursor-pointer"
             >
               <PlusIcon className="size-4" />
@@ -354,10 +367,12 @@ export function CommunitiesBrowser({
         </Card>
       ) : null}
 
-      <CreateCommunityDialog
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-      />
+      {isAuthenticated ? (
+        <CreateCommunityDialog
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

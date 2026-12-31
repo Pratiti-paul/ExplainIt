@@ -13,10 +13,8 @@ import {
   Avatar,
   ChevronDownIcon,
   CloseIcon,
-  Input,
   MenuIcon,
   NavGlyph,
-  SearchIcon,
 } from "@/components/ui";
 import {
   APP_SIDEBAR_ITEMS,
@@ -344,16 +342,6 @@ export function AppShell({ user, children }: AppShellProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <div className="hidden w-56 sm:block md:w-72">
-              <Input
-                type="search"
-                aria-label="Global search"
-                placeholder="Search concepts, questions..."
-                leadingIcon={<SearchIcon className="size-4" />}
-                className="min-h-9 rounded-pill bg-surface-subtle/75"
-              />
-            </div>
-
             <div ref={profileMenuRef} className="relative">
               <button
                 type="button"

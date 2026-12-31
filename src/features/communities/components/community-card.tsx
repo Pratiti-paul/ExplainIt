@@ -11,9 +11,13 @@ import { CommunityCover } from "./community-cover";
 
 export interface CommunityCardProps {
   community: CommunitySummaryItem;
+  isAuthenticated?: boolean;
 }
 
-export function CommunityCard({ community }: CommunityCardProps) {
+export function CommunityCard({
+  community,
+  isAuthenticated = true,
+}: CommunityCardProps) {
   const router = useRouter();
   const [isMember, setIsMember] = useState(community.isMember);
   const [role, setRole] = useState(community.viewerRole);
@@ -22,6 +26,12 @@ export function CommunityCard({ community }: CommunityCardProps) {
   const [error, setError] = useState<string | null>(null);
 
   async function handleToggleMembership() {
+    if (!isAuthenticated) {
+      router.push(
+        `/login?callbackUrl=${encodeURIComponent(`/communities/${community.slug}`)}`,
+      );
+      return;
+    }
     if (pending) return;
     setError(null);
     setPending(true);

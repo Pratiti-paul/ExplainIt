@@ -48,6 +48,7 @@ export interface CommunityDetailViewProps {
   discussionsPage: number;
   discussionsQuery: string;
   discussionsSort: QuestionSort;
+  isAuthenticated?: boolean;
   discussionsLoadError?: string;
 }
 
@@ -59,6 +60,7 @@ export function CommunityDetailView({
   discussionsPage,
   discussionsQuery,
   discussionsSort,
+  isAuthenticated = true,
   discussionsLoadError,
 }: CommunityDetailViewProps) {
   const router = useRouter();
@@ -152,6 +154,12 @@ export function CommunityDetailView({
   }
 
   async function handleToggleMembership() {
+    if (!isAuthenticated) {
+      router.push(
+        `/login?callbackUrl=${encodeURIComponent(`/communities/${community.slug}`)}`,
+      );
+      return;
+    }
     if (pending) return;
     setMembershipError(null);
     setPending(true);
@@ -683,7 +691,7 @@ export function CommunityDetailView({
           </div>
         </div>
 
-        {/* Members panel (real database members — public usernames & join dates only) */}
+        {/* Members panel (private roster restricted to authenticated users) */}
         <div
           role="tabpanel"
           aria-labelledby="community-tab-members"
@@ -691,42 +699,71 @@ export function CommunityDetailView({
           tabIndex={activeTab === "members" ? 0 : undefined}
         >
           <div className="flex flex-col gap-4 pt-6">
-            <p className="font-mono text-caption text-ink-subtle">
-              {formatMemberCount(community.members.length)}{" "}
-              {community.members.length === 1 ? "member" : "members"}
-            </p>
-            {community.members.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {community.members.map((member) => (
-                  <Card
-                    key={member.id}
-                    variant="default"
-                    className="flex items-center justify-between gap-3 p-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-mono text-body-sm font-medium text-primary">
-                        @{member.username}
-                      </p>
-                      <p className="mt-0.5 font-mono text-caption text-ink-subtle">
-                        Joined{" "}
-                        <time dateTime={member.joinedAtIso}>
-                          {member.joinedAtLabel}
-                        </time>
-                      </p>
-                    </div>
-                    <Badge
-                      variant={member.role === "OWNER" ? "primary" : "default"}
-                      className="shrink-0 font-mono text-[0.6875rem]"
-                    >
-                      {member.role === "OWNER" ? "Owner" : "Member"}
-                    </Badge>
-                  </Card>
-                ))}
-              </div>
-            ) : (
+            {!isAuthenticated ? (
               <Card variant="subtle" className="px-6 py-10 text-center">
-                <p className="text-body-sm text-ink-muted">No members yet.</p>
+                <p className="font-display text-display-sm font-bold text-ink-heading">
+                  {formatMemberCount(memberCount)}{" "}
+                  {memberCount === 1 ? "member" : "members"}
+                </p>
+                <p className="mx-auto mt-2 max-w-md text-body-sm text-ink-muted">
+                  Sign in to view community members, join this study space, and
+                  participate in discussions.
+                </p>
+                <div className="mt-5 flex justify-center gap-3">
+                  <Link
+                    href={`/login?callbackUrl=${encodeURIComponent(`/communities/${community.slug}`)}`}
+                    className={buttonVariants({ variant: "primary", size: "sm" })}
+                  >
+                    Log In
+                  </Link>
+                  <Link
+                    href="/signup"
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Sign Up
+                  </Link>
+                </div>
               </Card>
+            ) : (
+              <>
+                <p className="font-mono text-caption text-ink-subtle">
+                  {formatMemberCount(community.members.length)}{" "}
+                  {community.members.length === 1 ? "member" : "members"}
+                </p>
+                {community.members.length > 0 ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {community.members.map((member) => (
+                      <Card
+                        key={member.id}
+                        variant="default"
+                        className="flex items-center justify-between gap-3 p-4"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-mono text-body-sm font-medium text-primary">
+                            @{member.username}
+                          </p>
+                          <p className="mt-0.5 font-mono text-caption text-ink-subtle">
+                            Joined{" "}
+                            <time dateTime={member.joinedAtIso}>
+                              {member.joinedAtLabel}
+                            </time>
+                          </p>
+                        </div>
+                        <Badge
+                          variant={member.role === "OWNER" ? "primary" : "default"}
+                          className="shrink-0 font-mono text-[0.6875rem]"
+                        >
+                          {member.role === "OWNER" ? "Owner" : "Member"}
+                        </Badge>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <Card variant="subtle" className="px-6 py-10 text-center">
+                    <p className="text-body-sm text-ink-muted">No members yet.</p>
+                  </Card>
+                )}
+              </>
             )}
           </div>
         </div>

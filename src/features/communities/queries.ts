@@ -71,11 +71,13 @@ export async function fetchCommunitiesList({
   category?: CommunityCategoryFilter;
   scope?: CommunityScope;
   page?: number;
-  viewerUserId: string;
+  viewerUserId?: string | null;
 }): Promise<CommunitiesListResult> {
   const trimmedQuery = query.trim();
   const safePage = Math.max(1, page);
   const take = Math.min(safePage * COMMUNITIES_PAGE_SIZE, COMMUNITIES_MAX_LOADED);
+  const authenticatedUserId = viewerUserId?.trim() || null;
+  const effectiveScope: CommunityScope = authenticatedUserId ? scope : "all";
 
   try {
     let matchingIds: string[] | undefined;
@@ -96,20 +98,22 @@ export async function fetchCommunitiesList({
       matchingIds = rows.map((row) => row.id);
     }
 
-    const myMembershipsPromise = prisma.communityMember.findMany({
-      where: { userId: viewerUserId },
-      orderBy: { joinedAt: "desc" },
-      select: {
-        role: true,
-        community: {
+    const myMembershipsPromise = authenticatedUserId
+      ? prisma.communityMember.findMany({
+          where: { userId: authenticatedUserId },
+          orderBy: { joinedAt: "desc" },
           select: {
-            id: true,
-            slug: true,
-            name: true,
+            role: true,
+            community: {
+              select: {
+                id: true,
+                slug: true,
+                name: true,
+              },
+            },
           },
-        },
-      },
-    });
+        })
+      : Promise.resolve([]);
 
     if (matchingIds !== undefined && matchingIds.length === 0) {
       const myMemberships = await myMembershipsPromise;
@@ -134,9 +138,9 @@ export async function fetchCommunitiesList({
 
     const where = buildCommunityWhere({
       category,
-      scope,
+      scope: effectiveScope,
       matchingIds,
-      viewerUserId,
+      viewerUserId: authenticatedUserId ?? undefined,
     });
 
     const [rows, totalCount, myMemberships] = await Promise.all([
@@ -162,11 +166,15 @@ export async function fetchCommunitiesList({
               members: true,
             },
           },
-          members: {
-            where: { userId: viewerUserId },
-            select: { role: true },
-            take: 1,
-          },
+          ...(authenticatedUserId
+            ? {
+                members: {
+                  where: { userId: authenticatedUserId },
+                  select: { role: true },
+                  take: 1,
+                },
+              }
+            : {}),
         },
       }),
       prisma.community.count({ where }),
@@ -201,8 +209,10 @@ export async function fetchCommunitiesList({
 
 export async function fetchCommunityDetailBySlug(
   slug: string,
-  viewerUserId: string,
+  viewerUserId?: string | null,
 ): Promise<CommunityDetailItem | null> {
+  const authenticatedUserId = viewerUserId?.trim() || null;
+
   const community = await prisma.community.findUnique({
     where: { slug },
     select: {
@@ -225,7 +235,15 @@ export async function fetchCommunityDetailBySlug(
           questions: true,
         },
       },
-      members: {
+    },
+  });
+
+  if (!community) return null;
+
+  // Member roster is only queried and returned to authenticated viewers.
+  const memberRows = authenticatedUserId
+    ? await prisma.communityMember.findMany({
+        where: { communityId: community.id },
         orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
         select: {
           id: true,
@@ -238,16 +256,13 @@ export async function fetchCommunityDetailBySlug(
             },
           },
         },
-      },
-    },
-  });
+      })
+    : [];
 
-  if (!community) return null;
-
-  const viewerMembership = community.members.find(
-    (member) => member.userId === viewerUserId,
-  );
-  const ownerCount = community.members.filter(
+  const viewerMembership = authenticatedUserId
+    ? memberRows.find((member) => member.userId === authenticatedUserId)
+    : undefined;
+  const ownerCount = memberRows.filter(
     (member) => member.role === "OWNER",
   ).length;
 
@@ -269,7 +284,7 @@ export async function fetchCommunityDetailBySlug(
     guidelines: [...community.guidelines],
     ownerCount,
     questionsCount: community._count.questions,
-    members: community.members.map((member) => ({
+    members: memberRows.map((member) => ({
       id: member.id,
       username: member.user.username,
       role: member.role,

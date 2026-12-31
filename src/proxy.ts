@@ -6,7 +6,6 @@ const PROTECTED_PATH_PREFIXES = [
   "/my-learning",
   "/instructor",
   "/questions",
-  "/communities",
   "/ai-help",
   "/debug-together",
   "/thinktank",
@@ -22,6 +21,9 @@ function hasSessionCookie(request: NextRequest): boolean {
 }
 
 function isProtectedPath(pathname: string): boolean {
+  if (/^\/communities\/[^/]+\/manage(?:\/|$)/.test(pathname)) {
+    return true;
+  }
   return PROTECTED_PATH_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
@@ -52,7 +54,8 @@ export const config = {
     "/my-learning/:path*",
     "/instructor/:path*",
     "/questions/:path*",
-    "/communities/:path*",
+    "/communities/:slug/manage",
+    "/communities/:slug/manage/:path*",
     "/ai-help/:path*",
     "/debug-together/:path*",
     "/thinktank/:path*",

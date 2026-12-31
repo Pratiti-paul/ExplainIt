@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BrandLogo, NavItem } from "@/components/common";
 import {
@@ -10,7 +11,14 @@ import {
 } from "@/components/ui";
 import { PUBLIC_NAV_LINKS } from "@/config/navigation";
 
+function isPublicNavActive(pathname: string, id: string, href: string): boolean {
+  if (id === "home") return pathname === "/";
+  if (href.startsWith("#")) return false;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function PublicHeader() {
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -54,34 +62,51 @@ export function PublicHeader() {
         Skip to main content
       </a>
 
-      <div className="mx-auto flex min-h-16 w-full max-w-[var(--container-page)] items-center justify-between gap-4 px-[var(--space-page-x)]">
-        <BrandLogo href="/" />
+      <div className="mx-auto flex h-16 w-full max-w-[var(--container-page)] items-center justify-between gap-4 px-[var(--space-page-x)] md:grid md:grid-cols-[1fr_auto_1fr] md:items-center md:gap-4">
+        <div className="flex items-center md:justify-self-start">
+          <BrandLogo href="/" />
+        </div>
 
         <nav
           aria-label="Primary"
-          className="hidden items-center gap-1 md:flex"
+          className="hidden items-center gap-1 md:flex md:justify-self-center lg:gap-2"
         >
-          {PUBLIC_NAV_LINKS.map((item) => (
-            <NavItem
-              key={item.id}
-              href={item.href}
-              label={item.label}
-              active={item.id === "home"}
-              variant="header"
-            />
-          ))}
+          {PUBLIC_NAV_LINKS.map((item) => {
+            const href =
+              pathname !== "/" && item.href.startsWith("#")
+                ? `/${item.href}`
+                : item.href;
+            return (
+              <NavItem
+                key={item.id}
+                href={href}
+                label={item.label}
+                active={isPublicNavActive(pathname, item.id, item.href)}
+                variant="header"
+                className="whitespace-nowrap"
+              />
+            );
+          })}
         </nav>
 
-        <div className="hidden items-center gap-2.5 md:flex">
+        <div className="hidden items-center gap-2 md:flex md:justify-self-end lg:gap-2.5">
           <Link
             href="/login"
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            className={buttonVariants({
+              variant: "ghost",
+              size: "sm",
+              className: "whitespace-nowrap",
+            })}
           >
             Login
           </Link>
           <Link
             href="/signup"
-            className={buttonVariants({ variant: "primary", size: "sm" })}
+            className={buttonVariants({
+              variant: "primary",
+              size: "sm",
+              className: "whitespace-nowrap",
+            })}
           >
             Sign Up
           </Link>
@@ -94,12 +119,12 @@ export function PublicHeader() {
           aria-expanded={mobileOpen}
           aria-controls="public-mobile-menu"
           onClick={() => setMobileOpen((open) => !open)}
-          className="inline-flex size-10 items-center justify-center rounded-sm border border-border bg-surface-elevated text-primary transition-colors hover:bg-surface-subtle md:hidden"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-elevated text-primary transition-colors hover:bg-surface-subtle md:hidden"
         >
           {mobileOpen ? (
-            <CloseIcon className="size-5" />
+            <CloseIcon className="h-5 w-5" />
           ) : (
-            <MenuIcon className="size-5" />
+            <MenuIcon className="h-5 w-5" />
           )}
         </button>
       </div>
@@ -110,16 +135,22 @@ export function PublicHeader() {
           className="border-t border-border-subtle bg-surface-elevated px-[var(--space-page-x)] py-4 shadow-popover md:hidden"
         >
           <nav aria-label="Mobile primary" className="flex flex-col gap-1">
-            {PUBLIC_NAV_LINKS.map((item) => (
-              <NavItem
-                key={item.id}
-                href={item.href}
-                label={item.label}
-                active={item.id === "home"}
-                variant="sidebar"
-                onNavigate={() => setMobileOpen(false)}
-              />
-            ))}
+            {PUBLIC_NAV_LINKS.map((item) => {
+              const href =
+                pathname !== "/" && item.href.startsWith("#")
+                  ? `/${item.href}`
+                  : item.href;
+              return (
+                <NavItem
+                  key={item.id}
+                  href={href}
+                  label={item.label}
+                  active={isPublicNavActive(pathname, item.id, item.href)}
+                  variant="sidebar"
+                  onNavigate={() => setMobileOpen(false)}
+                />
+              );
+            })}
           </nav>
 
           <div className="mt-4 flex flex-col gap-2 border-t border-border-subtle pt-4">

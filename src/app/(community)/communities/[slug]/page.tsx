@@ -7,7 +7,7 @@ import {
   parseQuestionSort,
 } from "@/features/questions/feed-query";
 import { fetchQuestionFeed } from "@/features/questions/queries";
-import { requireAuthenticatedUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -45,8 +45,8 @@ export default async function CommunityDetailPage({
   const discussionsSort = parseQuestionSort(queryParams.sort);
   const discussionsPage = parseQuestionPage(queryParams.page);
 
-  const user = await requireAuthenticatedUser(`/communities/${slug}`);
-  const community = await fetchCommunityDetailBySlug(slug, user.id);
+  const user = await getCurrentUser();
+  const community = await fetchCommunityDetailBySlug(slug, user?.id ?? null);
 
   if (!community) {
     notFound();
@@ -57,7 +57,7 @@ export default async function CommunityDetailPage({
     query: discussionsQuery,
     sort: discussionsSort,
     page: discussionsPage,
-    viewerUserId: user.id,
+    viewerUserId: user?.id,
   });
 
   return (
@@ -75,6 +75,7 @@ export default async function CommunityDetailPage({
       }
       discussionsQuery={discussionsQuery}
       discussionsSort={discussionsSort}
+      isAuthenticated={Boolean(user)}
       discussionsLoadError={
         discussionsFeed.status === "error" ? discussionsFeed.message : undefined
       }
