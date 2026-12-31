@@ -268,19 +268,6 @@ The platform is being developed with an emphasis on usability, security, respons
 - Improved learner achievements and milestones.
 - Additional community engagement features.
 
-## Author
+## Made with ❤️ by Pratiti Paul
 
-**Pratiti Paul**
-
-B.Tech — Computer Science and Artificial Intelligence
-
-- GitHub: [Pratiti-paul](https://github.com/Pratiti-paul)
-- Project: [ExplainIt](https://explain-it-dusky.vercel.app)
-
----
-
-<p align="center">
-  <strong>ExplainIt — Don't just learn it. Explain it.</strong>
-  <br/>
-  Built to make understanding a collaborative habit.
-</p>
+[GitHub](https://github.com/Pratiti-paul)
