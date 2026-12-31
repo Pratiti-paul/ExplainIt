@@ -11,7 +11,8 @@
     "test": "node --test tests/*.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
-    "db:seed:courses": "node --env-file-if-exists=.env prisma/seed-courses.ts"
+    "db:seed:courses": "node --env-file-if-exists=.env prisma/seed-courses.ts",
+    "db:promote:instructor": "node --env-file-if-exists=.env prisma/promote-instructor.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

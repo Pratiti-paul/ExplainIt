@@ -1,3 +1,4 @@
+import type { UserRole } from "@prisma/client";
 import { cache } from "react";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
@@ -10,6 +11,7 @@ export interface AuthenticatedUser {
   username: string;
   email: string;
   image: string | null;
+  role: UserRole;
 }
 
 /**
@@ -47,6 +49,7 @@ export const getCurrentUser = cache(
           username: true,
           email: true,
           image: true,
+          role: true,
           sessionVersion: true,
         },
       });
@@ -61,6 +64,7 @@ export const getCurrentUser = cache(
         username: user.username,
         email: user.email,
         image: user.image,
+        role: user.role,
       };
     } catch {
       // Fail closed if the database is unreachable or misconfigured.

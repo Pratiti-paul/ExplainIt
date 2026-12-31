@@ -104,6 +104,8 @@ export async function registerUserAction(input: unknown): Promise<ActionResult> 
         username,
         email,
         passwordHash,
+        // Public registration can never create privileged INSTRUCTOR accounts.
+        role: "STUDENT",
       },
       select: { id: true },
     });

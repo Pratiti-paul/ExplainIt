@@ -1,110 +1,48 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  getAuthorizedInstructorEmail,
   INSTRUCTOR_UNAUTHORIZED_ERROR,
-  isAuthorizedInstructorEmail,
-  normalizeEmail,
+  isInstructorRole,
 } from "../src/lib/auth/instructor-policy.ts";
+import { signupSchema } from "../src/lib/auth/validation.ts";
 
-describe("instructor authorization policy", () => {
-  it("normalizes emails with trim and lowercase", () => {
-    assert.equal(normalizeEmail("  ABC@Gmail.COM "), "abc@gmail.com");
-    assert.equal(normalizeEmail(""), "");
-    assert.equal(normalizeEmail(null), "");
-    assert.equal(normalizeEmail(undefined), "");
+describe("database-backed instructor role policy", () => {
+  it("grants instructor privileges exclusively to the exact INSTRUCTOR role", () => {
+    assert.equal(isInstructorRole("INSTRUCTOR"), true);
+    assert.equal(isInstructorRole("STUDENT"), false);
+    assert.equal(isInstructorRole("instructor"), false);
+    assert.equal(isInstructorRole("ADMIN"), false);
+    assert.equal(isInstructorRole(""), false);
+    assert.equal(isInstructorRole(null), false);
+    assert.equal(isInstructorRole(undefined), false);
   });
 
-  it("fails closed when COURSE_INSTRUCTOR_EMAIL is missing, blank, or malformed", () => {
-    assert.equal(getAuthorizedInstructorEmail({}), null);
-    assert.equal(
-      getAuthorizedInstructorEmail({ COURSE_INSTRUCTOR_EMAIL: "" }),
-      null,
-    );
-    assert.equal(
-      getAuthorizedInstructorEmail({ COURSE_INSTRUCTOR_EMAIL: "   " }),
-      null,
-    );
-    assert.equal(
-      getAuthorizedInstructorEmail({ COURSE_INSTRUCTOR_EMAIL: "not-an-email" }),
-      null,
-    );
-    assert.equal(
-      getAuthorizedInstructorEmail({ COURSE_INSTRUCTOR_EMAIL: "abc@" }),
-      null,
-    );
-    assert.equal(
-      getAuthorizedInstructorEmail({ COURSE_INSTRUCTOR_EMAIL: "@gmail.com" }),
-      null,
-    );
-    assert.equal(
-      getAuthorizedInstructorEmail({
-        COURSE_INSTRUCTOR_EMAIL: "abc@gmail.com extra",
-      }),
-      null,
-    );
-
-    assert.equal(isAuthorizedInstructorEmail("abc@gmail.com", {}), false);
-    assert.equal(
-      isAuthorizedInstructorEmail("abc@gmail.com", {
-        COURSE_INSTRUCTOR_EMAIL: "invalid",
-      }),
-      false,
-    );
-  });
-
-  it("authorizes only the exact normalized configured instructor email", () => {
-    const env = { COURSE_INSTRUCTOR_EMAIL: "  Instructor@ExplainIt.Test  " };
-
-    assert.equal(
-      isAuthorizedInstructorEmail("instructor@explainit.test", env),
-      true,
-    );
-    assert.equal(
-      isAuthorizedInstructorEmail("  INSTRUCTOR@EXPLAINIT.TEST ", env),
-      true,
-    );
-
-    assert.equal(
-      isAuthorizedInstructorEmail("student@explainit.test", env),
-      false,
-    );
-    assert.equal(
-      isAuthorizedInstructorEmail("instructor@explainit.test.evil.com", env),
-      false,
-    );
-    assert.equal(
-      isAuthorizedInstructorEmail("xinstructor@explainit.test", env),
-      false,
-    );
-    assert.equal(
-      isAuthorizedInstructorEmail("instructor+alias@explainit.test", env),
-      false,
-    );
-    assert.equal(isAuthorizedInstructorEmail("", env), false);
-    assert.equal(isAuthorizedInstructorEmail(null, env), false);
-    assert.equal(isAuthorizedInstructorEmail(undefined, env), false);
-    assert.equal(isAuthorizedInstructorEmail("not-an-email", env), false);
-  });
-
-  it("handles different-length Unicode strings safely without throwing", () => {
-    const env = { COURSE_INSTRUCTOR_EMAIL: "owner@example.com" };
-    assert.equal(isAuthorizedInstructorEmail("owñer@example.com", env), false);
-    assert.equal(isAuthorizedInstructorEmail("a@b.co", env), false);
-    assert.equal(
-      isAuthorizedInstructorEmail(
-        "very-long-student-email-address@example.com",
-        env,
-      ),
-      false,
-    );
-  });
-
-  it("exports a safe generic unauthorized message that leaks no config", () => {
+  it("exports a safe generic unauthorized error message", () => {
     assert.equal(
       INSTRUCTOR_UNAUTHORIZED_ERROR.toLowerCase().includes("env"),
       false,
     );
     assert.equal(INSTRUCTOR_UNAUTHORIZED_ERROR.includes("@"), false);
+  });
+
+  it("strips client-supplied privileged role fields during signup validation", () => {
+    const parsed = signupSchema.safeParse({
+      name: "New Learner",
+      username: "new_learner",
+      email: "learner@example.com",
+      password: "StrongPassword1!",
+      confirmPassword: "StrongPassword1!",
+      acceptTerms: true,
+      role: "INSTRUCTOR",
+      isInstructor: true,
+      emailVerified: "2026-01-01T00:00:00.000Z",
+    });
+
+    assert.equal(parsed.success, true);
+    if (parsed.success) {
+      assert.equal("role" in parsed.data, false);
+      assert.equal("isInstructor" in parsed.data, false);
+      assert.equal("emailVerified" in parsed.data, false);
+    }
   });
 });

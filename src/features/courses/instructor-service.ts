@@ -1,6 +1,6 @@
 import {
   INSTRUCTOR_UNAUTHORIZED_ERROR,
-  isAuthorizedInstructorEmail,
+  isInstructorRole,
 } from "@/lib/auth/instructor-policy";
 import { prisma } from "@/lib/prisma";
 import {
@@ -96,8 +96,8 @@ export function isValidCompletePermutation(
 }
 
 /**
- * Verifies the actor directly against PostgreSQL and COURSE_INSTRUCTOR_EMAIL.
- * Fails closed when env config is missing/invalid or the user does not match.
+ * Verifies the actor's current database role is INSTRUCTOR.
+ * Fails closed if the user does not exist or has any non-INSTRUCTOR role.
  */
 async function verifyAuthorizedInstructorActor(
   actorUserId: string,
@@ -109,10 +109,10 @@ async function verifyAuthorizedInstructorActor(
 
   const actor = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, email: true },
+    select: { id: true, role: true },
   });
 
-  if (!actor || !isAuthorizedInstructorEmail(actor.email)) {
+  if (!actor || !isInstructorRole(actor.role)) {
     return { ok: false, error: INSTRUCTOR_UNAUTHORIZED_ERROR };
   }
 
