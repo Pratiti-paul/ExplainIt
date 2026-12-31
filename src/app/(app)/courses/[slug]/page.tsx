@@ -73,8 +73,8 @@ export default async function CourseDetailPage({
 
       {/* Course header hero */}
       <section className="overflow-hidden rounded-2xl border border-border bg-surface-elevated shadow-card">
-        <div className="grid gap-0 lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="flex flex-col justify-center gap-4 p-6 sm:p-8">
+        <div className="grid gap-0 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+          <div className="flex min-w-0 flex-col justify-center gap-4 p-5 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="blush">{course.category}</Badge>
               <Badge variant="outline">{course.difficulty}</Badge>
@@ -125,8 +125,8 @@ export default async function CourseDetailPage({
       </section>
 
       {/* Main content + sidebar enrolment panel */}
-      <div className="grid gap-8 lg:grid-cols-[1fr_21rem] lg:items-start">
-        <div className="flex flex-col gap-8">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-8">
           {/* Course overview (rendered safely as rich Markdown) */}
           <section
             aria-labelledby="overview-heading"

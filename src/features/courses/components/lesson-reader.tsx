@@ -308,7 +308,7 @@ export function LessonReader({
                     className={buttonVariants({
                       variant: "outline",
                       size: "sm",
-                      className: "justify-start",
+                      className: "min-w-0 max-w-full justify-start sm:max-w-[48%]",
                     })}
                   >
                     <span className="truncate">&larr; {previousLesson.title}</span>
@@ -323,7 +323,7 @@ export function LessonReader({
                     className={buttonVariants({
                       variant: "primary",
                       size: "sm",
-                      className: "justify-end",
+                      className: "min-w-0 max-w-full justify-end sm:max-w-[48%]",
                     })}
                   >
                     <span className="truncate">{nextLesson.title}</span>
@@ -335,10 +335,10 @@ export function LessonReader({
                     className={buttonVariants({
                       variant: "outline",
                       size: "sm",
-                      className: "justify-end",
+                      className: "min-w-0 max-w-full justify-end sm:max-w-[48%]",
                     })}
                   >
-                    <span>Back to My Learning</span>
+                    <span className="truncate">Back to My Learning</span>
                     <ArrowRightIcon className="size-3.5 shrink-0" />
                   </Link>
                 )}

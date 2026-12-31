@@ -57,7 +57,7 @@ export function BackToTop() {
       aria-hidden={!visible}
       tabIndex={visible ? 0 : -1}
       className={cn(
-        "fixed bottom-5 end-5 z-40 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-blush/50 bg-primary text-on-primary shadow-popover transition-[opacity,transform,background-color] duration-[var(--duration-normal)] ease-[var(--ease-editorial)] hover:bg-primary-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:bottom-6 sm:end-6",
+        "fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] end-[max(1.25rem,env(safe-area-inset-right))] z-40 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-blush/50 bg-primary text-on-primary shadow-popover transition-[opacity,transform,background-color] duration-[var(--duration-normal)] ease-[var(--ease-editorial)] hover:bg-primary-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:end-[max(1.5rem,env(safe-area-inset-right))]",
         visible
           ? "translate-y-0 opacity-100"
           : "pointer-events-none translate-y-2 opacity-0",

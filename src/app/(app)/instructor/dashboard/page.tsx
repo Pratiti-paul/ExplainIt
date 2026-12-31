@@ -198,7 +198,7 @@ export default async function InstructorDashboardPage() {
 
       {/* Teaching KPI Strip */}
       <section aria-label="Instructor statistics">
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {statCards.map((stat) => (
             <Link
               key={stat.id}
@@ -240,9 +240,9 @@ export default async function InstructorDashboardPage() {
       </section>
 
       {/* Main Instructor Grid */}
-      <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr] lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
         {/* Recently Created or Updated Courses */}
-        <Card className="p-5 sm:p-6">
+        <Card className="min-w-0 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-display-sm font-bold text-ink-heading">
@@ -354,7 +354,7 @@ export default async function InstructorDashboardPage() {
         </Card>
 
         {/* Quick Actions & Teaching Snapshot */}
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <Card className="p-5 sm:p-6">
             <h2 className="font-display text-display-sm font-bold text-ink-heading">
               Quick Actions
@@ -404,7 +404,7 @@ export default async function InstructorDashboardPage() {
               </Link>
             </div>
 
-            <dl className="mt-4 grid grid-cols-2 gap-3">
+            <dl className="mt-4 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
               <div className="rounded-xl border border-border-subtle bg-surface-elevated p-3.5">
                 <dt className="text-caption text-ink-muted">Unique Learners</dt>
                 <dd className="mt-1 font-display text-display-sm font-bold tabular-nums text-ink-heading">

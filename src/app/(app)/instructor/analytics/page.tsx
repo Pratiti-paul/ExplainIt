@@ -75,7 +75,7 @@ export default async function InstructorAnalyticsPage() {
 
       {/* Summary Metrics */}
       <section aria-label="Analytics summary">
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           <Card className="p-4 sm:p-5">
             <p className="text-caption font-medium text-ink-muted">
               Total Enrollments
@@ -131,8 +131,8 @@ export default async function InstructorAnalyticsPage() {
       </section>
 
       {/* Main Analytics Grid */}
-      <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr] lg:items-start">
-        <Card className="p-5 sm:p-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
+        <Card className="min-w-0 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-display-sm font-bold text-ink-heading">
@@ -289,7 +289,7 @@ export default async function InstructorAnalyticsPage() {
         </Card>
 
         {/* Recent Enrollments */}
-        <Card className="p-5 sm:p-6">
+        <Card className="min-w-0 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-display-sm font-bold text-ink-heading">
               Recent Enrollments

@@ -84,9 +84,12 @@ export function PublicHeader() {
     setActiveHomeSection((prev) => (prev === next ? prev : next));
   }, [pathname]);
 
-  // Close mobile menu on Escape or outside click.
+  // Close mobile menu on Escape or outside click and lock background scroll.
   useEffect(() => {
     if (!mobileOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -107,6 +110,7 @@ export function PublicHeader() {
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("mousedown", handleClickOutside);
     return () => {
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("mousedown", handleClickOutside);
     };
@@ -363,7 +367,7 @@ export function PublicHeader() {
       {mobileOpen ? (
         <div
           id="public-mobile-menu"
-          className="border-t border-border-subtle bg-surface-elevated px-[var(--space-page-x)] py-4 shadow-popover md:hidden"
+          className="max-h-[calc(100svh-4rem)] overflow-y-auto border-t border-border-subtle bg-surface-elevated px-[var(--space-page-x)] pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 shadow-popover md:hidden"
         >
           <nav aria-label="Mobile primary" className="flex flex-col gap-1">
             {PUBLIC_NAV_LINKS.map((item) => {

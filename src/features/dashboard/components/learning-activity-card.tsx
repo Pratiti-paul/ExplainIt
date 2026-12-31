@@ -115,11 +115,11 @@ export function LearningActivityCard({
           </p>
         </div>
       ) : (
-        <div className="mt-6">
+        <div className="mt-6 min-w-0 overflow-x-auto">
           <div
             role="img"
             aria-label={`${timeframe} learning activity chart showing ${totalCount} total contributions`}
-            className="flex h-44 items-end gap-2.5 rounded-xl border border-border-subtle bg-gradient-to-b from-surface to-warning-soft/35 px-3 pb-3 pt-5 sm:gap-4 sm:px-5"
+            className="flex h-44 min-w-[16rem] items-end gap-1.5 rounded-xl border border-border-subtle bg-gradient-to-b from-surface to-warning-soft/35 px-2.5 pb-3 pt-5 sm:gap-4 sm:px-5"
           >
             {buckets.map((bucket) => {
               const heightPct =
@@ -131,12 +131,12 @@ export function LearningActivityCard({
               return (
                 <div
                   key={bucket.id}
-                  className="group flex h-full flex-1 flex-col items-center justify-end gap-2"
+                  className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
                   title={`${bucket.fullLabel}: ${bucket.total} (${bucket.questions} Q, ${bucket.answers} A, ${bucket.communities} C)`}
                 >
                   <span
                     className={cn(
-                      "font-mono text-[0.6875rem] tabular-nums transition-opacity",
+                      "font-mono text-[0.625rem] tabular-nums transition-opacity sm:text-[0.6875rem]",
                       bucket.total > 0
                         ? "font-medium text-ink-heading"
                         : "text-ink-subtle/60",
@@ -159,7 +159,7 @@ export function LearningActivityCard({
                     />
                   </div>
 
-                  <span className="font-mono text-[0.6875rem] text-ink-muted">
+                  <span className="truncate font-mono text-[0.625rem] text-ink-muted sm:text-[0.6875rem]">
                     {bucket.label}
                   </span>
                 </div>

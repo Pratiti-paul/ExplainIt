@@ -173,7 +173,7 @@ export default async function DashboardPage() {
 
       {/* 2. Learning Statistics */}
       <section aria-label="Learning statistics">
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {statCards.map((stat) => (
             <Link
               key={stat.id}
@@ -213,8 +213,8 @@ export default async function DashboardPage() {
       </section>
 
       {/* Main Analytics & Learning Grid */}
-      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-start">
-        <div className="flex flex-col gap-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-6">
           {/* 3. Learning Activity */}
           <LearningActivityCard
             activity={data.activity}
@@ -278,7 +278,7 @@ export default async function DashboardPage() {
           </Card>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           {/* 5. Achievements */}
           <Card className="p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">

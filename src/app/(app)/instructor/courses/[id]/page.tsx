@@ -65,8 +65,8 @@ export default async function ManageInstructorCoursePage({
         </h1>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_21rem] lg:items-start">
-        <div className="flex flex-col gap-8">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-8">
           <section aria-labelledby="details-heading" className="flex flex-col gap-3">
             <h2
               id="details-heading"

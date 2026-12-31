@@ -598,7 +598,7 @@ export function CommunityManageView({
           hidden={activeTab !== "settings"}
         >
           <div className="grid gap-6 pt-6 lg:grid-cols-3">
-            <Card variant="elevated" className="lg:col-span-2">
+            <Card variant="elevated" className="min-w-0 lg:col-span-2">
               <h2 className="font-display text-display-sm font-bold text-ink-heading">
                 Community Details
               </h2>

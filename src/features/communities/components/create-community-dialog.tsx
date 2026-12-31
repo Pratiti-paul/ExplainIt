@@ -205,9 +205,9 @@ export function CreateCommunityDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={handleDialogClose}
-      className="m-auto w-[min(100%-2rem,36rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card border border-border bg-surface-elevated p-0 text-ink shadow-popover backdrop:bg-ink/40 backdrop:backdrop-blur-[2px]"
+      className="m-auto w-[min(100%-1.5rem,36rem)] max-h-[calc(100svh-2rem)] overflow-y-auto rounded-card border border-border bg-surface-elevated p-0 text-ink shadow-popover backdrop:bg-ink/40 backdrop:backdrop-blur-[2px]"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-6 py-5">
+      <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-6 sm:py-5">
         <div>
           <h1
             id={titleId}
@@ -231,7 +231,7 @@ export function CreateCommunityDialog({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 p-6">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 p-4 sm:p-6">
         {formError ? (
           <div
             role="alert"

@@ -49,14 +49,14 @@ export function AuthShell({
       <header className="border-b border-border-subtle bg-surface/92">
         <div
           className={cn(
-            "mx-auto flex w-full max-w-[var(--container-page)] items-center justify-between px-[var(--space-page-x)]",
+            "mx-auto flex w-full max-w-[var(--container-page)] items-center justify-between gap-3 px-[var(--space-page-x)]",
             compact ? "min-h-13 sm:min-h-14" : "min-h-16",
           )}
         >
           <BrandLogo href="/" />
           <Link
             href="/"
-            className="text-body-sm text-ink-muted transition-colors hover:text-primary"
+            className="shrink-0 whitespace-nowrap text-caption text-ink-muted transition-colors hover:text-primary sm:text-body-sm"
           >
             &larr; Back to home
           </Link>
@@ -99,7 +99,7 @@ export function AuthShell({
               compact ? "mt-8 gap-3 pt-5" : "mt-12 gap-4 pt-6",
             )}
           >
-            <div className="rounded-md border border-border bg-surface-elevated/85 px-4 py-2.5 font-mono text-code text-primary">
+            <div className="overflow-x-auto rounded-md border border-border bg-surface-elevated/85 px-4 py-2.5 font-mono text-code text-primary">
               {asideProcess}
             </div>
             <p className="text-caption text-ink-subtle">{asideFooter}</p>

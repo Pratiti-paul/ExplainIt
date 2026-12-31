@@ -202,11 +202,11 @@
   --color-error-border: var(--palette-light-error-border);
 
   /* Fluid & Fixed Typography Scale (rem-based, max <= 2.5x min) */
-  --text-display-xl: clamp(2.5rem, 2rem + 2vw, 3.75rem);
+  --text-display-xl: clamp(2rem, 1.5rem + 2.5vw, 3.75rem);
   --text-display-xl--line-height: var(--leading-display);
   --text-display-xl--letter-spacing: var(--tracking-display);
 
-  --text-display-lg: clamp(2rem, 1.65rem + 1.4vw, 2.75rem);
+  --text-display-lg: clamp(1.625rem, 1.35rem + 1.5vw, 2.75rem);
   --text-display-lg--line-height: var(--leading-display);
   --text-display-lg--letter-spacing: var(--tracking-display);
 
@@ -354,6 +354,7 @@
     font-family: var(--font-sans);
     font-weight: var(--font-weight-body);
     line-height: var(--leading-body);
+    overflow-x: clip;
   }
 
   body {
@@ -363,6 +364,7 @@
     font-weight: var(--font-weight-body);
     line-height: var(--leading-body);
     text-align: start;
+    overflow-x: clip;
   }
 
   h1,
@@ -420,11 +422,24 @@
 /* Native modal scroll containment (prevents backdrop/inner scroll chaining) */
 dialog:modal {
   overscroll-behavior: contain;
+  max-height: calc(100svh - 2rem);
+  overflow-y: auto;
 }
 
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Ensure borders and focus states remain distinct in High Contrast / Forced Colors */

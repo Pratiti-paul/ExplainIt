@@ -909,7 +909,7 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
             </div>
 
             {/* Bottom pinned composer */}
-            <div className="shrink-0 border-t border-border-subtle bg-surface px-4 pb-3 pt-2.5 sm:px-6 sm:pb-3.5 sm:pt-3">
+            <div className="shrink-0 border-t border-border-subtle bg-surface px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-3.5 sm:pt-3">
               <form
                 onSubmit={handleSubmit}
                 className="mx-auto flex w-full max-w-[46rem] flex-col gap-1.5"

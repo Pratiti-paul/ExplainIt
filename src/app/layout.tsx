@@ -32,6 +32,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: "light",
   themeColor: "#FFFAF8",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -44,7 +47,7 @@ export default function RootLayout({
       lang="en"
       className={`${crimsonPro.variable} ${recursive.variable} ${splineSansMono.variable}`}
     >
-      <body className="min-h-screen bg-surface font-sans text-ink antialiased">
+      <body className="min-h-svh bg-surface font-sans text-ink antialiased">
         {children}
       </body>
     </html>

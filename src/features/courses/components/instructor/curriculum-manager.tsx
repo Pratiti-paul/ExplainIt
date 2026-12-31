@@ -491,7 +491,7 @@ export function CurriculumManager({ courseId, modules }: CurriculumManagerProps)
                         aria-label={`Delete module ${mod.title}`}
                         disabled={busyKey !== null}
                         onClick={() => handleDeleteModule(mod.id, mod.title)}
-                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-sm border border-border text-ink-subtle transition-colors hover:border-error-border hover:bg-error-soft hover:text-error disabled:opacity-50"
+                        className="inline-flex size-9 cursor-pointer items-center justify-center rounded-sm border border-border text-ink-subtle transition-colors hover:border-error-border hover:bg-error-soft hover:text-error disabled:opacity-50"
                       >
                         <TrashIcon className="size-3.5" />
                       </button>

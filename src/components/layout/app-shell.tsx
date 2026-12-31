@@ -220,8 +220,8 @@ export function AppShell({ user, children }: AppShellProps) {
     <div
       className={
         isAiHelp
-          ? "flex min-h-screen bg-surface text-ink lg:h-dvh lg:overflow-hidden"
-          : "flex min-h-screen bg-surface text-ink"
+          ? "flex min-h-svh bg-surface text-ink lg:h-dvh lg:overflow-hidden"
+          : "flex min-h-svh bg-surface text-ink"
       }
     >
       <a
@@ -236,7 +236,7 @@ export function AppShell({ user, children }: AppShellProps) {
         id="app-desktop-sidebar"
         aria-label="Sidebar"
         className={`sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden border-e border-border-subtle bg-surface-elevated transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-editorial)] lg:flex ${
-          sidebarCollapsed ? "w-16" : "w-64"
+          sidebarCollapsed ? "w-16" : "w-56 xl:w-64"
         }`}
       >
         <SidebarContent
@@ -258,7 +258,7 @@ export function AppShell({ user, children }: AppShellProps) {
             closeDrawer();
           }
         }}
-        className="m-0 h-dvh max-h-none w-72 max-w-[85dvw] border-0 border-e border-border bg-surface-elevated p-0 shadow-popover backdrop:bg-ink/35 backdrop:backdrop-blur-[2px]"
+        className="m-0 h-dvh max-h-none w-72 max-w-[85dvw] overflow-hidden border-0 border-e border-border bg-surface-elevated p-0 pb-[env(safe-area-inset-bottom)] shadow-popover backdrop:bg-ink/35 backdrop:backdrop-blur-[2px]"
       >
         <div className="relative h-full">
           <button
@@ -382,14 +382,14 @@ export function AppShell({ user, children }: AppShellProps) {
           className={
             isAiHelp
               ? "flex min-h-0 flex-1 flex-col bg-surface px-3 py-3 sm:px-4 sm:py-4 lg:overflow-hidden lg:px-5 lg:py-4"
-              : "flex-1 bg-surface px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+              : "min-w-0 flex-1 bg-surface px-3.5 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8"
           }
         >
           <div
             className={
               isAiHelp
                 ? "mx-auto flex h-full min-h-0 w-full max-w-[var(--container-page)] flex-1 flex-col"
-                : "mx-auto w-full max-w-[var(--container-page)]"
+                : "mx-auto w-full min-w-0 max-w-[var(--container-page)]"
             }
           >
             {children}
