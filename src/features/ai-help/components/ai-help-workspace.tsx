@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { SidebarToggleButton } from "@/components/common";
 import {
   AlertCircleIcon,
   ArrowUpIcon,
@@ -15,8 +16,6 @@ import {
   CloseIcon,
   HistoryIcon,
   NavGlyph,
-  PanelLeftCloseIcon,
-  PanelLeftOpenIcon,
   PlusIcon,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -672,36 +671,25 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
               aria-label="Open conversation history"
               aria-expanded={mobileDrawerOpen}
               aria-controls="ai-help-history-drawer"
+              title="Open conversation history"
               onClick={openMobileDrawer}
-              className="inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-ink-muted transition-colors hover:border-border hover:bg-blush/35 hover:text-primary lg:hidden"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-ink-muted transition-colors duration-[var(--duration-fast)] hover:bg-blush/55 hover:text-primary active:bg-blush/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
             >
               <HistoryIcon className="size-4" />
             </button>
 
             {/* Desktop sidebar toggle */}
-            <button
-              type="button"
-              aria-label={
-                desktopSidebarOpen
-                  ? "Collapse conversation history"
-                  : "Expand conversation history"
-              }
-              aria-expanded={desktopSidebarOpen}
-              aria-controls="ai-help-conversation-sidebar"
-              onClick={toggleHistoryCollapsed}
-              title={
-                desktopSidebarOpen
-                  ? "Hide conversation history"
-                  : "Show conversation history"
-              }
-              className="hidden size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-ink-muted transition-colors hover:border-border hover:bg-blush/35 hover:text-primary lg:inline-flex"
-            >
-              {desktopSidebarOpen ? (
-                <PanelLeftCloseIcon className="size-4" />
-              ) : (
-                <PanelLeftOpenIcon className="size-4" />
-              )}
-            </button>
+            <SidebarToggleButton
+              expanded={desktopSidebarOpen}
+              controlsId="ai-help-conversation-sidebar"
+              onToggle={toggleHistoryCollapsed}
+              expandedLabel="Collapse conversation history"
+              collapsedLabel="Expand conversation history"
+              expandedTitle="Hide conversation history"
+              collapsedTitle="Show conversation history"
+              size="sm"
+              desktopOnly
+            />
 
             <span className="truncate font-display text-[1.125rem] font-bold text-ink-heading">
               {hasMessages && activeConversation

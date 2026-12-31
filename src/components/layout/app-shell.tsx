@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { BrandLogo, NavItem } from "@/components/common";
+import { BrandLogo, NavItem, SidebarToggleButton } from "@/components/common";
 import {
   Avatar,
   ChevronDownIcon,
@@ -16,8 +16,6 @@ import {
   Input,
   MenuIcon,
   NavGlyph,
-  PanelLeftCloseIcon,
-  PanelLeftOpenIcon,
   SearchIcon,
 } from "@/components/ui";
 import {
@@ -109,11 +107,6 @@ function SidebarContent({
           href={isInstructor ? "/instructor/dashboard" : "/"}
           collapsed={collapsed}
         />
-        {!collapsed && isInstructor ? (
-          <span className="shrink-0 rounded-pill border border-border bg-blush/55 px-2 py-0.5 font-mono text-[0.625rem] font-medium uppercase tracking-[0.06em] text-primary">
-            Studio
-          </span>
-        ) : null}
       </div>
 
       <nav
@@ -295,58 +288,62 @@ export function AppShell({ user, children }: AppShellProps) {
             : "flex min-w-0 flex-1 flex-col"
         }
       >
-        <header className="sticky top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface/92 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface/92 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               aria-label="Open workspace navigation"
               aria-expanded={drawerOpen}
               aria-controls="app-sidebar-drawer"
               onClick={openDrawer}
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-elevated text-primary hover:bg-surface-subtle lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors duration-[var(--duration-fast)] hover:bg-blush/55 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
             >
-              <MenuIcon className="size-5" />
+              <MenuIcon className="h-5 w-5 shrink-0" />
             </button>
 
-            <button
-              type="button"
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-expanded={!sidebarCollapsed}
-              aria-controls="app-desktop-sidebar"
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={toggleSidebarCollapsed}
-              className="hidden size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-ink-muted transition-colors hover:bg-blush/40 hover:text-primary lg:inline-flex"
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpenIcon className="size-4.5" />
-              ) : (
-                <PanelLeftCloseIcon className="size-4.5" />
-              )}
-            </button>
+            <SidebarToggleButton
+              expanded={!sidebarCollapsed}
+              controlsId="app-desktop-sidebar"
+              onToggle={toggleSidebarCollapsed}
+              expandedLabel="Collapse sidebar"
+              collapsedLabel="Expand sidebar"
+              expandedTitle="Collapse sidebar"
+              collapsedTitle="Expand sidebar"
+              desktopOnly
+            />
 
-            <div className="flex min-w-0 flex-col">
-              <nav aria-label="Breadcrumb" className="hidden sm:block">
-                <ol className="flex items-center gap-1.5 text-caption text-ink-subtle">
-                  <li>{siteConfig.name}</li>
-                  {isInstructor ? (
-                    <>
-                      <li aria-hidden="true">/</li>
-                      <li className="text-secondary">Instructor</li>
-                    </>
-                  ) : null}
-                  <li aria-hidden="true">/</li>
-                  <li className="text-ink-muted" aria-current="page">
-                    {pageTitle}
-                  </li>
-                </ol>
-              </nav>
-              <span className="truncate font-display text-display-sm font-bold leading-tight text-ink-heading sm:hidden">
-                {pageTitle}
-              </span>
-            </div>
+            <nav
+              aria-label="Breadcrumb"
+              className="hidden min-w-0 items-center sm:flex"
+            >
+              <ol className="flex min-w-0 items-center gap-1.5 text-caption leading-5 text-ink-subtle">
+                <li className="shrink-0">{siteConfig.name}</li>
+                {isInstructor ? (
+                  <>
+                    <li aria-hidden="true" className="shrink-0">
+                      /
+                    </li>
+                    <li className="shrink-0 text-secondary">Instructor</li>
+                  </>
+                ) : null}
+                <li aria-hidden="true" className="shrink-0">
+                  /
+                </li>
+                <li
+                  className="min-w-0 truncate text-ink-muted"
+                  aria-current="page"
+                >
+                  {pageTitle}
+                </li>
+              </ol>
+            </nav>
+
+            <span className="truncate font-display text-display-sm font-bold leading-tight text-ink-heading sm:hidden">
+              {pageTitle}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <div className="hidden w-56 sm:block md:w-72">
               <Input
                 type="search"

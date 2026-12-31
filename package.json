@@ -21,6 +21,7 @@
     "@upstash/redis": "^1.41.1",
     "bcryptjs": "^3.0.3",
     "groq-sdk": "^1.6.0",
+    "lucide-react": "^1.98.0",
     "next": "^16.5.3",
     "next-auth": "^4.24.15",
     "nodemailer": "^7.0.13",
