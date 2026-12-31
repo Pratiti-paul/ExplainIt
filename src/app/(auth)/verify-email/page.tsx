@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui";
 import {
   AuthShell,
+  DevVerifyAccountForm,
   FormBanner,
   ResendVerificationForm,
 } from "@/features/auth/components";
+import {
+  DEV_VERIFY_COOKIE_NAME,
+  isDevelopmentVerificationEnabled,
+  verifyDevVerifyCookieValue,
+} from "@/lib/auth/dev-verification";
 
 export const metadata: Metadata = {
   title: "Verify Email",
@@ -37,6 +44,19 @@ export default async function VerifyEmailPage({
   const isSuccess = status === "success";
   const isSent = params.sent === "1";
   const emailFailed = params.email_failed === "1";
+  const devModeEnabled = isDevelopmentVerificationEnabled();
+  let hasPendingDevAccount = false;
+
+  if (devModeEnabled && !isSuccess) {
+    const cookieStore = await cookies();
+    const secret = process.env.NEXTAUTH_SECRET?.trim() ?? "";
+    hasPendingDevAccount = Boolean(
+      verifyDevVerifyCookieValue(
+        cookieStore.get(DEV_VERIFY_COOKIE_NAME)?.value,
+        secret,
+      ),
+    );
+  }
 
   let title = "Verify your email";
   let subtitle =
@@ -144,13 +164,19 @@ export default async function VerifyEmailPage({
             Continue to Log In
           </Link>
         ) : (
-          <div className="flex flex-col gap-3">
-            <p className="text-body-sm text-ink-muted">
-              Didn&apos;t receive the email or need a new link? Enter your email
-              address below and we&apos;ll send a fresh single-use verification
-              link.
-            </p>
-            <ResendVerificationForm buttonLabel="Resend Verification Email" />
+          <div className="flex flex-col gap-5">
+            {devModeEnabled ? (
+              <DevVerifyAccountForm hasPendingAccount={hasPendingDevAccount} />
+            ) : null}
+
+            <div className="flex flex-col gap-3">
+              <p className="text-body-sm text-ink-muted">
+                {devModeEnabled
+                  ? "Or test the real email verification flow using Resend:"
+                  : "Didn't receive the email or need a new link? Enter your email address below and we'll send a fresh single-use verification link."}
+              </p>
+              <ResendVerificationForm buttonLabel="Resend Verification Email" />
+            </div>
           </div>
         )}
       </div>

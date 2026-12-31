@@ -1,13 +1,26 @@
 "use server";
 
 import { Prisma } from "@prisma/client";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import {
+  createDevVerifyCookieValue,
+  DEV_VERIFICATION_DISABLED_MESSAGE,
+  DEV_VERIFY_COOKIE_NAME,
+  DEV_VERIFY_COOKIE_TTL_MS,
+  executeDevelopmentVerification,
+  isDevelopmentVerificationEnabled,
+  verifyDevVerifyCookieValue,
+} from "@/lib/auth/dev-verification";
 import {
   authEmailService,
   getAppBaseUrl,
   isEmailConfigured,
 } from "@/lib/auth/email";
-import { hashPassword } from "@/lib/auth/password";
+import {
+  hashPassword,
+  verifyAgainstDummyHash,
+  verifyPassword,
+} from "@/lib/auth/password";
 import { checkRateLimit, extractClientIp } from "@/lib/auth/rate-limit";
 import {
   EMAIL_VERIFICATION_TOKEN_TTL_MS,
@@ -18,6 +31,7 @@ import {
 } from "@/lib/auth/tokens";
 import {
   forgotPasswordSchema,
+  loginSchema,
   resendVerificationSchema,
   resetPasswordSchema,
   signupSchema,
@@ -123,12 +137,30 @@ export async function registerUserAction(input: unknown): Promise<ActionResult> 
       expiresInMinutes: Math.round(EMAIL_VERIFICATION_TOKEN_TTL_MS / 60_000),
     });
 
+    // Strictly in local development, issue a short-lived HMAC-signed pending
+    // verification cookie (NOT a login session) so the user can verify this
+    // newly registered test account on /verify-email without a real inbox.
+    const nextAuthSecret = process.env.NEXTAUTH_SECRET?.trim() ?? "";
+    if (isDevelopmentVerificationEnabled() && nextAuthSecret) {
+      const cookieStore = await cookies();
+      cookieStore.set({
+        name: DEV_VERIFY_COOKIE_NAME,
+        value: createDevVerifyCookieValue(createdUser.id, nextAuthSecret),
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/verify-email",
+        secure: false,
+        maxAge: Math.floor(DEV_VERIFY_COOKIE_TTL_MS / 1000),
+      });
+    }
+
     if (!delivery.delivered) {
       return {
         success: true,
         status: "verification_email_failed",
-        message:
-          "Your account has been created, but we couldn't send the verification email right now. Please request a new link below.",
+        message: isDevelopmentVerificationEnabled()
+          ? "Your test account has been created. Email delivery is disabled or unavailable in development — verify it locally on the next screen."
+          : "Your account has been created, but we couldn't send the verification email right now. Please request a new link below.",
       };
     }
 
@@ -518,6 +550,119 @@ export async function resetPasswordAction(
     return {
       success: false,
       message: "Unable to reset your password right now. Please try again later.",
+    };
+  }
+}
+
+/**
+ * Development-only verification action.
+ *
+ * Security guarantees:
+ * - Immediately fails closed when process.env.NODE_ENV !== "development".
+ * - Never trusts client-supplied userId, role, or environment flags.
+ * - Requires either the server-signed pending-verification cookie issued at
+ *   signup OR valid email + password proof for an existing local test account.
+ * - Updates only `emailVerified` and removes outstanding verification tokens.
+ */
+export async function verifyDevelopmentAccountAction(
+  input: unknown,
+): Promise<ActionResult> {
+  if (!isDevelopmentVerificationEnabled()) {
+    return {
+      success: false,
+      message: DEV_VERIFICATION_DISABLED_MESSAGE,
+    };
+  }
+
+  const requestHeaders = await headers();
+  const clientIp = extractClientIp(requestHeaders);
+  const ipLimit = await checkRateLimit("verifyEmailPerIp", clientIp);
+
+  if (ipLimit.status === "unavailable") {
+    return {
+      success: false,
+      message: RATE_LIMIT_UNAVAILABLE_MESSAGE,
+    };
+  }
+  if (!ipLimit.allowed) {
+    return {
+      success: false,
+      message: "Too many verification attempts. Please try again in a few minutes.",
+    };
+  }
+
+  const cookieStore = await cookies();
+  const nextAuthSecret = process.env.NEXTAUTH_SECRET?.trim() ?? "";
+  const pendingCookie = verifyDevVerifyCookieValue(
+    cookieStore.get(DEV_VERIFY_COOKIE_NAME)?.value,
+    nextAuthSecret,
+  );
+
+  let credentials: { email: string; password: string } | null = null;
+  if (!pendingCookie) {
+    const parsed = loginSchema.safeParse({
+      ...(input && typeof input === "object" ? input : {}),
+      rememberMe: false,
+    });
+    if (!parsed.success) {
+      return {
+        success: false,
+        message: "Enter a valid email and password for your test account.",
+      };
+    }
+    credentials = {
+      email: parsed.data.email,
+      password: parsed.data.password,
+    };
+  }
+
+  try {
+    const result = await executeDevelopmentVerification({
+      nodeEnv: process.env.NODE_ENV,
+      cookieUserId: pendingCookie?.userId ?? null,
+      credentials,
+      findUserById: (id) =>
+        prisma.user.findUnique({
+          where: { id },
+          select: { id: true, emailVerified: true, passwordHash: true },
+        }),
+      findUserByEmail: (email) =>
+        prisma.user.findUnique({
+          where: { email },
+          select: { id: true, emailVerified: true, passwordHash: true },
+        }),
+      verifyPasswordFn: verifyPassword,
+      verifyDummyPasswordFn: async (password) => {
+        await verifyAgainstDummyHash(password);
+      },
+      markUserVerified: async (id, verifiedAt) => {
+        await prisma.$transaction([
+          prisma.user.update({
+            where: { id },
+            data: { emailVerified: verifiedAt },
+          }),
+          prisma.emailVerificationToken.deleteMany({
+            where: { userId: id },
+          }),
+        ]);
+      },
+    });
+
+    if (result.success && pendingCookie) {
+      cookieStore.delete({
+        name: DEV_VERIFY_COOKIE_NAME,
+        path: "/verify-email",
+      });
+    }
+
+    return result;
+  } catch (error) {
+    console.error("[auth-dev-verify] Development verification failed:", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return {
+      success: false,
+      message: "Unable to verify this test account right now.",
     };
   }
 }

@@ -1,4 +1,8 @@
 export { AuthShell, type AuthShellProps } from "./auth-shell";
+export {
+  DevVerifyAccountForm,
+  type DevVerifyAccountFormProps,
+} from "./dev-verify-account-form";
 export { ForgotPasswordForm } from "./forgot-password-form";
 export { FormBanner, type FormBannerTone } from "./form-banner";
 export { LoginForm, type LoginFormProps } from "./login-form";
