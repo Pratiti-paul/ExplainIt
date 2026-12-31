@@ -36,6 +36,8 @@ export {
   MenuIcon,
   MessageSquareIcon,
   NavGlyph,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,

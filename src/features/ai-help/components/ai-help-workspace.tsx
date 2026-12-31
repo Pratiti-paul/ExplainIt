@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -14,6 +15,8 @@ import {
   CloseIcon,
   HistoryIcon,
   NavGlyph,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   PlusIcon,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -45,6 +48,46 @@ import { FormattedMessage } from "./formatted-message";
 import { ResponseActions } from "./response-actions";
 
 const CHAT_ENDPOINT = "/api/ai-help/chat";
+const HISTORY_SIDEBAR_STORAGE_KEY = "explainit:ai-help-history-collapsed";
+const HISTORY_SIDEBAR_EVENT = "explainit:ai-help-history-collapsed-change";
+let fallbackHistoryCollapsed = false;
+
+function subscribeHistoryCollapsed(callback: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === null || event.key === HISTORY_SIDEBAR_STORAGE_KEY) {
+      callback();
+    }
+  }
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(HISTORY_SIDEBAR_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(HISTORY_SIDEBAR_EVENT, callback);
+  };
+}
+
+function getHistoryCollapsedSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(HISTORY_SIDEBAR_STORAGE_KEY) === "1";
+  } catch {
+    return fallbackHistoryCollapsed;
+  }
+}
+
+function getHistoryCollapsedServerSnapshot(): boolean {
+  return false;
+}
+
+function toggleHistoryCollapsed() {
+  const next = !getHistoryCollapsedSnapshot();
+  fallbackHistoryCollapsed = next;
+  try {
+    window.localStorage.setItem(HISTORY_SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+  } catch {
+    // Fall back to in-memory preference when storage is unavailable.
+  }
+  window.dispatchEvent(new Event(HISTORY_SIDEBAR_EVENT));
+}
 
 function formatCurrentTime(): string {
   return new Intl.DateTimeFormat("en-US", {
@@ -133,7 +176,12 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
     conversationId: string;
     message: string;
   } | null>(null);
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const historyCollapsed = useSyncExternalStore(
+    subscribeHistoryCollapsed,
+    getHistoryCollapsedSnapshot,
+    getHistoryCollapsedServerSnapshot,
+  );
+  const desktopSidebarOpen = !historyCollapsed;
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const drawerRef = useRef<HTMLDialogElement>(null);
@@ -552,13 +600,25 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
   );
 
   return (
-    <div className="flex min-h-[calc(100dvh-7.5rem)] w-full overflow-hidden rounded-2xl border border-border-subtle bg-surface-elevated/60 lg:min-h-[calc(100dvh-8.5rem)]">
+    <div
+      className={cn(
+        "flex w-full rounded-2xl border border-border-subtle bg-surface-elevated/60 lg:h-full lg:min-h-0 lg:flex-1 lg:overflow-hidden",
+        hasMessages
+          ? "h-[calc(100dvh-5.75rem)] overflow-hidden sm:h-[calc(100dvh-6.25rem)]"
+          : "min-h-[calc(100dvh-5.75rem)] overflow-x-clip sm:min-h-[calc(100dvh-6.25rem)]",
+      )}
+    >
       {/* Desktop persistent collapsible conversation sidebar */}
       <aside
+        id="ai-help-conversation-sidebar"
         aria-label="Conversation history sidebar"
+        aria-hidden={!desktopSidebarOpen}
+        inert={!desktopSidebarOpen}
         className={cn(
-          "hidden shrink-0 flex-col border-e border-border-subtle transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-editorial)] lg:flex",
-          desktopSidebarOpen ? "w-64 xl:w-72" : "w-0 overflow-hidden border-e-0",
+          "hidden h-full min-h-0 shrink-0 flex-col border-e border-border-subtle transition-[width,border-color] duration-[var(--duration-normal)] ease-[var(--ease-editorial)] lg:flex",
+          desktopSidebarOpen
+            ? "w-64 xl:w-72"
+            : "pointer-events-none w-0 overflow-hidden border-e-0 border-transparent",
         )}
       >
         <ConversationSidebar
@@ -567,7 +627,6 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onSelect={handleSelectConversation}
-          onNewChat={handleNewChat}
           onRename={handleRenameConversation}
           onDelete={handleDeleteConversation}
           className="w-64 xl:w-72"
@@ -582,8 +641,8 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
         onClose={() => setMobileDrawerOpen(false)}
         className="m-0 h-dvh max-h-none w-80 max-w-[88dvw] border-0 border-e border-border bg-surface-elevated p-0 text-ink shadow-popover backdrop:bg-ink/30 backdrop:backdrop-blur-[2px]"
       >
-        <div className="flex h-full flex-col">
-          <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="flex shrink-0 items-center justify-between border-b border-border-subtle px-4 py-3">
             <div className="flex items-center gap-2">
               <HistoryIcon className="size-4 text-primary" />
               <span className="font-display text-display-sm font-bold text-ink-heading">
@@ -605,18 +664,17 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             onSelect={handleSelectConversation}
-            onNewChat={handleNewChat}
             onRename={handleRenameConversation}
             onDelete={handleDeleteConversation}
-            className="flex-1"
+            className="min-h-0 flex-1"
           />
         </div>
       </dialog>
 
       {/* Main AI workspace column */}
-      <div className="flex min-w-0 flex-1 flex-col bg-surface">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl bg-surface lg:rounded-none">
         {/* Minimal top workspace bar */}
-        <header className="flex min-h-13 items-center justify-between gap-3 border-b border-border-subtle px-3.5 py-2.5 sm:px-5">
+        <header className="flex min-h-13 shrink-0 items-center justify-between gap-3 rounded-t-2xl border-b border-border-subtle px-3.5 py-2 sm:px-5 lg:rounded-t-none">
           <div className="flex min-w-0 items-center gap-2">
             {/* Mobile drawer toggle */}
             <button
@@ -635,15 +693,24 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
               type="button"
               aria-label={
                 desktopSidebarOpen
-                  ? "Collapse conversation sidebar"
-                  : "Expand conversation sidebar"
+                  ? "Collapse conversation history"
+                  : "Expand conversation history"
               }
               aria-expanded={desktopSidebarOpen}
-              onClick={() => setDesktopSidebarOpen((open) => !open)}
-              title={desktopSidebarOpen ? "Hide sidebar" : "Show sidebar"}
-              className="hidden size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-blush/35 hover:text-primary lg:inline-flex"
+              aria-controls="ai-help-conversation-sidebar"
+              onClick={toggleHistoryCollapsed}
+              title={
+                desktopSidebarOpen
+                  ? "Hide conversation history"
+                  : "Show conversation history"
+              }
+              className="hidden size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-subtle bg-surface-elevated text-ink-muted transition-colors hover:border-border hover:bg-blush/35 hover:text-primary lg:inline-flex"
             >
-              <HistoryIcon className="size-4" />
+              {desktopSidebarOpen ? (
+                <PanelLeftCloseIcon className="size-4" />
+              ) : (
+                <PanelLeftOpenIcon className="size-4" />
+              )}
             </button>
 
             <span className="truncate font-display text-[1.125rem] font-bold text-ink-heading">
@@ -667,143 +734,145 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
 
         {!hasMessages ? (
           /* Fresh New Chat Landing Page */
-          <div className="mx-auto flex w-full max-w-[46rem] flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6 sm:py-14">
-            <div className="flex flex-col items-center text-center">
-              <span
-                aria-hidden="true"
-                className="mb-4 inline-flex size-11 items-center justify-center rounded-pill border border-border bg-blush/55 text-primary"
-              >
-                <NavGlyph name="ai-help" className="size-5" />
-              </span>
-              <h1 className="font-display text-display-lg font-bold tracking-tight text-ink-heading">
-                What would you like to understand today?
-              </h1>
-              <p className="mt-2.5 max-w-lg text-body-sm leading-relaxed text-ink-muted sm:text-body">
-                Your calm learning companion for clear explanations, debugging
-                walkthroughs, step-by-step solutions, and quick quizzes.
-              </p>
-            </div>
-
-            {/* Large prominent composer right in the center */}
-            <form onSubmit={handleSubmit} className="mt-8 w-full">
-              <label htmlFor="ai-help-composer" className="sr-only">
-                Message AI Help
-              </label>
-              <div className="flex flex-col rounded-2xl border border-border bg-surface-elevated p-3 shadow-card transition-all duration-[var(--duration-fast)] focus-within:border-border-strong focus-within:shadow-card-hover">
-                <textarea
-                  ref={composerRef}
-                  id="ai-help-composer"
-                  rows={3}
-                  disabled={isResponding}
-                  placeholder="Ask anything — a tough concept, a bug in your code, or a problem to work through..."
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={handleComposerKeyDown}
-                  className="max-h-[13.75rem] min-h-20 w-full resize-none bg-transparent px-1.5 py-1 text-body-sm leading-relaxed text-ink placeholder:text-ink-subtle/75 focus-visible:outline-none disabled:opacity-60 sm:text-body"
-                />
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
-                  <span className="font-mono text-[0.6875rem] text-ink-subtle">
-                    Enter to send &middot; Shift + Enter for new line
-                  </span>
-                  <button
-                    type="submit"
-                    disabled={!canSend}
-                    aria-label="Send message"
-                    className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-on-primary transition-colors hover:bg-primary-hover active:bg-primary-active disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <ArrowUpIcon className="size-4" />
-                  </button>
-                </div>
-              </div>
-            </form>
-
-            {/* 6 Topic / Category shortcuts */}
-            <div className="mt-6 flex w-full flex-col items-center gap-3">
-              <div
-                role="tablist"
-                aria-label="Choose a learning topic"
-                className="flex flex-wrap items-center justify-center gap-2"
-              >
-                {LEARNING_TOPIC_SHORTCUTS.map((topic) => {
-                  const active = selectedTopicId === topic.id;
-                  return (
-                    <button
-                      key={topic.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() =>
-                        setSelectedTopicId((current) =>
-                          current === topic.id ? null : topic.id,
-                        )
-                      }
-                      className={cn(
-                        "cursor-pointer rounded-pill border px-3 py-1 text-caption font-medium transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                        active
-                          ? "border-primary bg-primary text-on-primary"
-                          : "border-border-subtle bg-surface-elevated text-ink-muted hover:border-border hover:bg-blush/35 hover:text-primary",
-                      )}
-                    >
-                      {topic.label}
-                    </button>
-                  );
-                })}
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+            <div className="mx-auto my-auto flex w-full max-w-[46rem] flex-col items-center">
+              <div className="flex flex-col items-center text-center">
+                <span
+                  aria-hidden="true"
+                  className="mb-3 inline-flex size-10 items-center justify-center rounded-pill border border-border bg-blush/55 text-primary"
+                >
+                  <NavGlyph name="ai-help" className="size-5" />
+                </span>
+                <h1 className="font-display text-[clamp(1.75rem,1.35rem+1.2vw,2.5rem)] leading-[1.12] font-bold tracking-tight text-ink-heading">
+                  What would you like to understand today?
+                </h1>
+                <p className="mt-2 max-w-lg text-body-sm leading-relaxed text-ink-muted">
+                  Your calm learning companion for clear explanations, debugging
+                  walkthroughs, step-by-step solutions, and quick quizzes.
+                </p>
               </div>
 
-              {/* Contextual prompts for selected topic OR default 4 suggested learning prompts */}
-              {selectedTopic ? (
-                <div className="mt-1 grid w-full gap-2 sm:grid-cols-2">
-                  {selectedTopic.prompts.map((item) => (
+              {/* Large prominent composer right in the center */}
+              <form onSubmit={handleSubmit} className="mt-5 w-full">
+                <label htmlFor="ai-help-composer" className="sr-only">
+                  Message AI Help
+                </label>
+                <div className="flex flex-col rounded-2xl border border-border bg-surface-elevated p-2.5 shadow-card transition-all duration-[var(--duration-fast)] focus-within:border-border-strong focus-within:shadow-card-hover sm:p-3">
+                  <textarea
+                    ref={composerRef}
+                    id="ai-help-composer"
+                    rows={2}
+                    disabled={isResponding}
+                    placeholder="Ask anything — a tough concept, a bug in your code, or a problem to work through..."
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={handleComposerKeyDown}
+                    className="max-h-[12rem] min-h-14 w-full resize-none bg-transparent px-1.5 py-1 text-body-sm leading-relaxed text-ink placeholder:text-ink-subtle/75 focus-visible:outline-none disabled:opacity-60 sm:min-h-16 sm:text-body"
+                  />
+                  <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
+                    <span className="font-mono text-[0.6875rem] text-ink-subtle">
+                      Enter to send &middot; Shift + Enter for new line
+                    </span>
                     <button
-                      key={item.title}
-                      type="button"
-                      onClick={() => populateComposer(item.prompt)}
-                      className="cursor-pointer rounded-xl border border-border-subtle bg-surface-elevated px-4 py-3 text-start transition-colors hover:border-border-strong hover:bg-blush/20"
+                      type="submit"
+                      disabled={!canSend}
+                      aria-label="Send message"
+                      className="inline-flex size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-on-primary transition-colors hover:bg-primary-hover active:bg-primary-active disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <span className="block font-display text-[1rem] font-bold text-ink-heading">
-                        {item.title}
-                      </span>
-                      <span className="mt-0.5 block font-mono text-[0.6875rem] text-secondary">
-                        Draft editable prompt &rarr;
-                      </span>
+                      <ArrowUpIcon className="size-4" />
                     </button>
-                  ))}
+                  </div>
                 </div>
-              ) : (
-                <div className="mt-1 grid w-full gap-2 sm:grid-cols-2">
-                  {SUGGESTED_PROMPTS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      disabled={isResponding}
-                      onClick={() => populateComposer(item.prompt)}
-                      className="group flex cursor-pointer items-center gap-3 rounded-xl border border-border-subtle bg-surface-elevated/85 px-3.5 py-2.5 text-start transition-colors hover:border-border hover:bg-blush/20 disabled:opacity-60"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-blush/45 text-primary transition-colors group-hover:bg-blush"
+              </form>
+
+              {/* 6 Topic / Category shortcuts */}
+              <div className="mt-4 flex w-full flex-col items-center gap-2.5">
+                <div
+                  role="tablist"
+                  aria-label="Choose a learning topic"
+                  className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2"
+                >
+                  {LEARNING_TOPIC_SHORTCUTS.map((topic) => {
+                    const active = selectedTopicId === topic.id;
+                    return (
+                      <button
+                        key={topic.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() =>
+                          setSelectedTopicId((current) =>
+                            current === topic.id ? null : topic.id,
+                          )
+                        }
+                        className={cn(
+                          "cursor-pointer rounded-pill border px-3 py-1 text-caption font-medium transition-colors duration-[var(--duration-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                          active
+                            ? "border-primary bg-primary text-on-primary"
+                            : "border-border-subtle bg-surface-elevated text-ink-muted hover:border-border hover:bg-blush/35 hover:text-primary",
+                        )}
                       >
-                        <NavGlyph name={item.icon} className="size-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-body-sm font-medium text-ink-heading group-hover:text-secondary">
+                        {topic.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Contextual prompts for selected topic OR default 4 suggested learning prompts */}
+                {selectedTopic ? (
+                  <div className="mt-0.5 grid w-full gap-2 sm:grid-cols-2">
+                    {selectedTopic.prompts.map((item) => (
+                      <button
+                        key={item.title}
+                        type="button"
+                        onClick={() => populateComposer(item.prompt)}
+                        className="cursor-pointer rounded-xl border border-border-subtle bg-surface-elevated px-4 py-2.5 text-start transition-colors hover:border-border-strong hover:bg-blush/20"
+                      >
+                        <span className="block font-display text-[1rem] font-bold text-ink-heading">
                           {item.title}
                         </span>
-                        <span className="block truncate text-caption text-ink-subtle">
-                          {item.description}
+                        <span className="mt-0.5 block font-mono text-[0.6875rem] text-secondary">
+                          Draft editable prompt &rarr;
                         </span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-0.5 grid w-full gap-2 sm:grid-cols-2">
+                    {SUGGESTED_PROMPTS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={isResponding}
+                        onClick={() => populateComposer(item.prompt)}
+                        className="group flex cursor-pointer items-center gap-3 rounded-xl border border-border-subtle bg-surface-elevated/85 px-3.5 py-2.5 text-start transition-colors hover:border-border hover:bg-blush/20 disabled:opacity-60"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-blush/45 text-primary transition-colors group-hover:bg-blush"
+                        >
+                          <NavGlyph name={item.icon} className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-body-sm font-medium text-ink-heading group-hover:text-secondary">
+                            {item.title}
+                          </span>
+                          <span className="block truncate text-caption text-ink-subtle">
+                            {item.description}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         ) : (
           /* Active Chat Reading & Composer Workspace */
           <>
-            <div className="flex-1 overflow-y-auto px-4 py-7 sm:px-6">
-              <div className="mx-auto flex w-full max-w-[46rem] flex-col gap-7">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-7">
+              <div className="mx-auto flex w-full max-w-[46rem] min-w-0 flex-col gap-7">
                 {activeConversation?.messages.map((message) => {
                   const isUser = message.role === "user";
 
@@ -828,7 +897,7 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
                   return (
                     <article
                       key={message.id}
-                      className="flex flex-col gap-2.5 border-b border-border-subtle/80 pb-7 last:border-b-0 last:pb-0"
+                      className="flex min-w-0 flex-col gap-2.5 border-b border-border-subtle/80 pb-7 last:border-b-0 last:pb-0"
                     >
                       <div className="flex items-center gap-2">
                         <span
@@ -921,7 +990,7 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
             </div>
 
             {/* Bottom pinned composer */}
-            <div className="border-t border-border-subtle bg-surface px-4 pb-3.5 pt-3 sm:px-6">
+            <div className="shrink-0 border-t border-border-subtle bg-surface px-4 pb-3 pt-2.5 sm:px-6 sm:pb-3.5 sm:pt-3">
               <form
                 onSubmit={handleSubmit}
                 className="mx-auto flex w-full max-w-[46rem] flex-col gap-1.5"

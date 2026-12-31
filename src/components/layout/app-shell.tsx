@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { BrandLogo, NavItem } from "@/components/common";
 import {
   Avatar,
@@ -11,12 +17,55 @@ import {
   Input,
   MenuIcon,
   NavGlyph,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   SearchIcon,
 } from "@/components/ui";
 import { APP_SIDEBAR_ITEMS } from "@/config/navigation";
 import { siteConfig } from "@/config/site";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import type { AuthenticatedUser } from "@/lib/auth/session";
+
+const SIDEBAR_STORAGE_KEY = "explainit:sidebar-collapsed";
+const SIDEBAR_STORAGE_EVENT = "explainit:sidebar-collapsed-change";
+let fallbackSidebarCollapsed = false;
+
+function subscribeSidebarCollapsed(callback: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === null || event.key === SIDEBAR_STORAGE_KEY) {
+      callback();
+    }
+  }
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(SIDEBAR_STORAGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(SIDEBAR_STORAGE_EVENT, callback);
+  };
+}
+
+function getSidebarCollapsedSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+  } catch {
+    return fallbackSidebarCollapsed;
+  }
+}
+
+function getSidebarCollapsedServerSnapshot(): boolean {
+  return false;
+}
+
+function toggleSidebarCollapsed() {
+  const next = !getSidebarCollapsedSnapshot();
+  fallbackSidebarCollapsed = next;
+  try {
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+  } catch {
+    // Fall back to in-memory preference when storage is unavailable.
+  }
+  window.dispatchEvent(new Event(SIDEBAR_STORAGE_EVENT));
+}
 
 export interface AppShellProps {
   user: AuthenticatedUser;
@@ -29,24 +78,38 @@ function isNavItemActive(pathname: string, href: string): boolean {
 
 function SidebarContent({
   pathname,
+  collapsed = false,
   onNavigate,
 }: {
   pathname: string;
+  collapsed?: boolean;
   onNavigate?: () => void;
 }) {
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex min-h-16 items-center border-b border-border-subtle px-5">
-        <BrandLogo href="/" />
+    <div className="flex h-full min-h-0 flex-col">
+      <div
+        className={
+          collapsed
+            ? "flex min-h-16 shrink-0 items-center justify-center border-b border-border-subtle px-2"
+            : "flex min-h-16 shrink-0 items-center border-b border-border-subtle px-5"
+        }
+      >
+        <BrandLogo href="/" collapsed={collapsed} />
       </div>
 
       <nav
         aria-label="Application"
-        className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5"
+        className={
+          collapsed
+            ? "flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto px-2 py-5"
+            : "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-5"
+        }
       >
-        <p className="mb-1.5 px-3 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-ink-subtle">
-          Workspace
-        </p>
+        {collapsed ? null : (
+          <p className="mb-1.5 px-3 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-ink-subtle">
+            Workspace
+          </p>
+        )}
         {APP_SIDEBAR_ITEMS.map((item) => (
           <NavItem
             key={item.id}
@@ -56,18 +119,31 @@ function SidebarContent({
               item.icon ? <NavGlyph name={item.icon} className="size-4" /> : undefined
             }
             active={isNavItemActive(pathname, item.href)}
+            collapsed={collapsed}
             onNavigate={onNavigate}
           />
         ))}
       </nav>
 
-      <div className="border-t border-border-subtle px-5 py-4">
+      <div
+        className={
+          collapsed
+            ? "flex shrink-0 justify-center border-t border-border-subtle px-2 py-4"
+            : "shrink-0 border-t border-border-subtle px-5 py-4"
+        }
+      >
         <Link
           href="/"
           onClick={onNavigate}
-          className="text-caption text-ink-muted transition-colors hover:text-primary"
+          aria-label={collapsed ? "Back to public site" : undefined}
+          title={collapsed ? "Back to public site" : undefined}
+          className={
+            collapsed
+              ? "inline-flex size-9 items-center justify-center rounded-sm text-caption text-ink-muted transition-colors hover:bg-surface-subtle hover:text-primary"
+              : "truncate text-caption text-ink-muted transition-colors hover:text-primary"
+          }
         >
-          &larr; Back to public site
+          {collapsed ? <span aria-hidden="true">&larr;</span> : "\u2190 Back to public site"}
         </Link>
       </div>
     </div>
@@ -78,12 +154,18 @@ export function AppShell({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const sidebarCollapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    getSidebarCollapsedSnapshot,
+    getSidebarCollapsedServerSnapshot,
+  );
   const drawerRef = useRef<HTMLDialogElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   const activeItem = APP_SIDEBAR_ITEMS.find((item) =>
     isNavItemActive(pathname, item.href),
   );
+  const isAiHelp = isNavItemActive(pathname, "/ai-help");
   const pageTitle =
     activeItem?.label ??
     (isNavItemActive(pathname, "/my-learning")
@@ -135,7 +217,13 @@ export function AppShell({ user, children }: AppShellProps) {
   }, [profileMenuOpen]);
 
   return (
-    <div className="flex min-h-screen bg-surface text-ink">
+    <div
+      className={
+        isAiHelp
+          ? "flex min-h-screen bg-surface text-ink lg:h-dvh lg:overflow-hidden"
+          : "flex min-h-screen bg-surface text-ink"
+      }
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-4 focus:py-2 focus:text-body-sm focus:text-on-primary focus:shadow-popover"
@@ -143,12 +231,15 @@ export function AppShell({ user, children }: AppShellProps) {
         Skip to main content
       </a>
 
-      {/* Desktop persistent sidebar */}
+      {/* Desktop persistent collapsible sidebar */}
       <aside
+        id="app-desktop-sidebar"
         aria-label="Sidebar"
-        className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-e border-border-subtle bg-surface-elevated lg:flex"
+        className={`sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden border-e border-border-subtle bg-surface-elevated transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-editorial)] lg:flex ${
+          sidebarCollapsed ? "w-16" : "w-64"
+        }`}
       >
-        <SidebarContent pathname={pathname} />
+        <SidebarContent pathname={pathname} collapsed={sidebarCollapsed} />
       </aside>
 
       {/* Mobile navigation drawer using native modal <dialog> */}
@@ -178,8 +269,14 @@ export function AppShell({ user, children }: AppShellProps) {
       </dialog>
 
       {/* Main application column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-4 border-b border-border-subtle bg-surface/92 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+      <div
+        className={
+          isAiHelp
+            ? "flex min-w-0 flex-1 flex-col lg:h-dvh lg:min-h-0 lg:overflow-hidden"
+            : "flex min-w-0 flex-1 flex-col"
+        }
+      >
+        <header className="sticky top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface/92 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -190,6 +287,22 @@ export function AppShell({ user, children }: AppShellProps) {
               className="inline-flex size-10 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-elevated text-primary hover:bg-surface-subtle lg:hidden"
             >
               <MenuIcon className="size-5" />
+            </button>
+
+            <button
+              type="button"
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="app-desktop-sidebar"
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={toggleSidebarCollapsed}
+              className="hidden size-8.5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-ink-muted transition-colors hover:bg-blush/40 hover:text-primary lg:inline-flex"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpenIcon className="size-4.5" />
+              ) : (
+                <PanelLeftCloseIcon className="size-4.5" />
+              )}
             </button>
 
             <div className="flex min-w-0 flex-col">
@@ -256,9 +369,19 @@ export function AppShell({ user, children }: AppShellProps) {
 
         <main
           id="main-content"
-          className="flex-1 bg-surface px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          className={
+            isAiHelp
+              ? "flex min-h-0 flex-1 flex-col bg-surface px-3 py-3 sm:px-4 sm:py-4 lg:overflow-hidden lg:px-5 lg:py-4"
+              : "flex-1 bg-surface px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          }
         >
-          <div className="mx-auto w-full max-w-[var(--container-page)]">
+          <div
+            className={
+              isAiHelp
+                ? "mx-auto flex h-full min-h-0 w-full max-w-[var(--container-page)] flex-1 flex-col"
+                : "mx-auto w-full max-w-[var(--container-page)]"
+            }
+          >
             {children}
           </div>
         </main>
