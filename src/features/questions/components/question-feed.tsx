@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import {
   AlertCircleIcon,
   Button,
@@ -57,10 +57,12 @@ export function QuestionFeed({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [searchInput, setSearchInput] = useState(query);
+  const [prevQuery, setPrevQuery] = useState(query);
 
-  useEffect(() => {
+  if (prevQuery !== query) {
+    setPrevQuery(query);
     setSearchInput(query);
-  }, [query]);
+  }
 
   function navigateWith(next: {
     query?: string;

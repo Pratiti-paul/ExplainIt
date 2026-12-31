@@ -70,6 +70,8 @@ export function CommunityDetailView({
   const [membershipError, setMembershipError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<CommunityDetailTab>("discussions");
   const [searchInput, setSearchInput] = useState(discussionsQuery);
+  const [prevDiscussionsQuery, setPrevDiscussionsQuery] =
+    useState(discussionsQuery);
   const [removeTarget, setRemoveTarget] = useState<QuestionItem | null>(null);
   const [removingQuestion, setRemovingQuestion] = useState(false);
   const [moderationError, setModerationError] = useState<string | null>(null);
@@ -78,9 +80,10 @@ export function CommunityDetailView({
     Partial<Record<CommunityDetailTab, HTMLButtonElement | null>>
   >({});
 
-  useEffect(() => {
+  if (prevDiscussionsQuery !== discussionsQuery) {
+    setPrevDiscussionsQuery(discussionsQuery);
     setSearchInput(discussionsQuery);
-  }, [discussionsQuery]);
+  }
 
   useEffect(() => {
     const dialog = removeDialogRef.current;

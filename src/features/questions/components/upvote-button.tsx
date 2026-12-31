@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowUpIcon } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
@@ -29,13 +29,20 @@ export function UpvoteButton({
   const router = useRouter();
   const [votesCount, setVotesCount] = useState(initialVotesCount);
   const [hasUpvoted, setHasUpvoted] = useState(initialHasUpvoted);
+  const [prevVotesCount, setPrevVotesCount] = useState(initialVotesCount);
+  const [prevHasUpvoted, setPrevHasUpvoted] = useState(initialHasUpvoted);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  if (
+    prevVotesCount !== initialVotesCount ||
+    prevHasUpvoted !== initialHasUpvoted
+  ) {
+    setPrevVotesCount(initialVotesCount);
+    setPrevHasUpvoted(initialHasUpvoted);
     setVotesCount(initialVotesCount);
     setHasUpvoted(initialHasUpvoted);
-  }, [initialVotesCount, initialHasUpvoted]);
+  }
 
   async function handleToggle() {
     if (pending) return;

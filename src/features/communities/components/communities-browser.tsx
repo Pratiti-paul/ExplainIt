@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { SectionHeading } from "@/components/common";
 import {
   AlertCircleIcon,
@@ -52,11 +52,13 @@ export function CommunitiesBrowser({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [searchInput, setSearchInput] = useState(safeQuery);
+  const [prevQuery, setPrevQuery] = useState(safeQuery);
   const [createOpen, setCreateOpen] = useState(false);
 
-  useEffect(() => {
+  if (prevQuery !== safeQuery) {
+    setPrevQuery(safeQuery);
     setSearchInput(safeQuery);
-  }, [safeQuery]);
+  }
 
   function navigateWith(next: {
     query?: string;

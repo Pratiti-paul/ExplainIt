@@ -116,6 +116,9 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
     activeId: null,
   }));
   const [hydrated, setHydrated] = useState(false);
+  const [prevInitialChatId, setPrevInitialChatId] = useState<string | null>(
+    initialChatId,
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [draft, setDraft] = useState("");
   const [selectedTopicId, setSelectedTopicId] = useState<
@@ -137,7 +140,22 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
-  const lastInitialChatPropRef = useRef<string | null>(initialChatId);
+
+  // When the user clicks "AI Help" in the main sidebar while already on /ai-help?chat=...,
+  // Next.js re-renders with initialChatId=null -> reset to fresh landing page during render.
+  if (hydrated && prevInitialChatId !== initialChatId) {
+    setPrevInitialChatId(initialChatId);
+    setChatError(null);
+    setSelectedTopicId(null);
+    setDraft("");
+    setChatState((prev) => ({
+      ...prev,
+      activeId:
+        initialChatId && prev.conversations.some((c) => c.id === initialChatId)
+          ? initialChatId
+          : null,
+    }));
+  }
 
   const { conversations, activeId } = chatState;
   const activeConversation = activeId
@@ -166,28 +184,10 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // When the user clicks "AI Help" in the main sidebar while already on /ai-help?chat=...,
-  // Next.js re-renders the route with initialChatId=null -> reset to fresh landing page.
+  // Abort any in-flight stream when switching routes via initialChatId prop.
   useEffect(() => {
     if (!hydrated) return;
-    if (lastInitialChatPropRef.current === initialChatId) return;
-    lastInitialChatPropRef.current = initialChatId;
-
     abortControllerRef.current?.abort();
-    setChatError(null);
-    setSelectedTopicId(null);
-    setDraft("");
-
-    if (!initialChatId) {
-      setChatState((prev) => ({ ...prev, activeId: null }));
-    } else {
-      setChatState((prev) => ({
-        ...prev,
-        activeId: prev.conversations.some((c) => c.id === initialChatId)
-          ? initialChatId
-          : null,
-      }));
-    }
   }, [initialChatId, hydrated]);
 
   // Persist completed conversations to localStorage without deleting existing entries.
@@ -274,7 +274,6 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
       ...prev,
       activeId: null,
     }));
-    lastInitialChatPropRef.current = null;
     syncChatUrl(null);
     setDraft("");
     setSelectedTopicId(null);
@@ -289,7 +288,6 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
       ...prev,
       activeId: id,
     }));
-    lastInitialChatPropRef.current = id;
     syncChatUrl(id);
     setChatError(null);
     closeMobileDrawer();
@@ -502,7 +500,6 @@ export function AiHelpWorkspace({ initialChatId = null }: AiHelpWorkspaceProps) 
     setChatState(nextState);
     writeAiHelpState(getBrowserStorage(), nextState);
     syncChatUrl(targetId);
-    lastInitialChatPropRef.current = targetId;
     setDraft("");
 
     const updatedConversation = nextState.conversations.find(
