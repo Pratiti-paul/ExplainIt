@@ -2,10 +2,15 @@
 
 import { Prisma } from "@prisma/client";
 import { headers } from "next/headers";
-import { authEmailService, isSmtpConfigured } from "@/lib/auth/email";
+import {
+  authEmailService,
+  getAppBaseUrl,
+  isEmailConfigured,
+} from "@/lib/auth/email";
 import { hashPassword } from "@/lib/auth/password";
 import { checkRateLimit, extractClientIp } from "@/lib/auth/rate-limit";
 import {
+  EMAIL_VERIFICATION_TOKEN_TTL_MS,
   generatePasswordResetToken,
   hashToken,
   isTokenExpired,
@@ -13,9 +18,14 @@ import {
 } from "@/lib/auth/tokens";
 import {
   forgotPasswordSchema,
+  resendVerificationSchema,
   resetPasswordSchema,
   signupSchema,
 } from "@/lib/auth/validation";
+import {
+  issueEmailVerificationToken,
+  type VerificationPrismaLike,
+} from "@/lib/auth/verification";
 import { prisma } from "@/lib/prisma";
 
 export type FieldErrors = Record<string, string[] | undefined>;
@@ -24,19 +34,11 @@ export interface ActionResult {
   success: boolean;
   message: string;
   fieldErrors?: FieldErrors;
-  status?: "email_unavailable";
+  status?: "email_unavailable" | "verification_email_failed";
 }
 
 const RATE_LIMIT_UNAVAILABLE_MESSAGE =
   "This action is temporarily unavailable. Please try again in a moment.";
-
-function getAppBaseUrl(): string {
-  const configured =
-    process.env.NEXTAUTH_URL?.trim() ||
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    "http://localhost:3000";
-  return configured.replace(/\/+$/, "");
-}
 
 export async function registerUserAction(input: unknown): Promise<ActionResult> {
   const requestHeaders = await headers();
@@ -94,21 +96,46 @@ export async function registerUserAction(input: unknown): Promise<ActionResult> 
 
     const passwordHash = await hashPassword(password);
 
-    await prisma.user.create({
+    const createdUser = await prisma.user.create({
       data: {
         name,
         username,
         email,
         passwordHash,
-        // Public registration can never create privileged INSTRUCTOR accounts.
+        // Public registration always creates unverified STUDENT accounts.
         role: "STUDENT",
+        emailVerified: null,
       },
-      select: { id: true },
+      select: { id: true, name: true, email: true },
     });
+
+    const verificationToken = await issueEmailVerificationToken(
+      prisma as unknown as VerificationPrismaLike,
+      createdUser.id,
+      EMAIL_VERIFICATION_TOKEN_TTL_MS,
+    );
+
+    const verifyUrl = `${getAppBaseUrl()}/api/auth/verify-email?token=${encodeURIComponent(verificationToken.rawToken)}`;
+    const delivery = await authEmailService.sendVerificationEmail({
+      to: createdUser.email,
+      name: createdUser.name,
+      verifyUrl,
+      expiresInMinutes: Math.round(EMAIL_VERIFICATION_TOKEN_TTL_MS / 60_000),
+    });
+
+    if (!delivery.delivered) {
+      return {
+        success: true,
+        status: "verification_email_failed",
+        message:
+          "Your account has been created, but we couldn't send the verification email right now. Please request a new link below.",
+      };
+    }
 
     return {
       success: true,
-      message: "Account created successfully. You can now sign in.",
+      message:
+        "Account created successfully. Please check your email to verify your account before logging in.",
     };
   } catch (error) {
     if (
@@ -197,14 +224,14 @@ export async function requestPasswordResetAction(
     };
   }
 
-  if (!isSmtpConfigured()) {
-    // Check SMTP configuration before looking up users so callers never
-    // learn whether an email is registered when delivery is unavailable.
+  if (!isEmailConfigured()) {
+    // Check email provider configuration before looking up users so callers
+    // never learn whether an email is registered when delivery is unavailable.
     return {
       success: true,
       status: "email_unavailable",
       message:
-        "Password reset email delivery is not configured on this environment yet. Please try again after SMTP credentials are set up.",
+        "Password reset email delivery is not configured on this environment yet. Please try again after email credentials are set up.",
     };
   }
 
@@ -252,10 +279,109 @@ export async function requestPasswordResetAction(
       message: genericSuccessMessage,
     };
   } catch (error) {
-    console.error(
-      "[auth-forgot] Password reset request failed:",
-      error instanceof Error ? error.message : "unknown_error",
+    console.error("[auth-forgot] Password reset request failed:", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return {
+      success: false,
+      message: "Unable to process your request right now. Please try again later.",
+    };
+  }
+}
+
+export async function resendVerificationEmailAction(
+  input: unknown,
+): Promise<ActionResult> {
+  const genericSuccessMessage =
+    "If an unverified account matches that email address, a new verification link has been sent.";
+
+  const requestHeaders = await headers();
+  const clientIp = extractClientIp(requestHeaders);
+
+  const ipLimit = await checkRateLimit("resendVerificationPerIp", clientIp);
+  if (ipLimit.status === "unavailable") {
+    return {
+      success: false,
+      message: RATE_LIMIT_UNAVAILABLE_MESSAGE,
+    };
+  }
+  if (!ipLimit.allowed) {
+    return {
+      success: false,
+      message: "Too many verification requests. Please try again in a few minutes.",
+    };
+  }
+
+  const parsed = resendVerificationSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: "Please enter a valid email address.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const { email } = parsed.data;
+
+  const emailLimit = await checkRateLimit("resendVerificationPerEmail", email);
+  if (emailLimit.status === "unavailable") {
+    return {
+      success: false,
+      message: RATE_LIMIT_UNAVAILABLE_MESSAGE,
+    };
+  }
+  if (!emailLimit.allowed) {
+    // Keep anti-enumeration response indistinguishable from success.
+    return {
+      success: true,
+      message: genericSuccessMessage,
+    };
+  }
+
+  if (!isEmailConfigured()) {
+    return {
+      success: true,
+      status: "email_unavailable",
+      message:
+        "Email verification delivery is not configured on this environment yet. Please try again after email credentials are set up.",
+    };
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, name: true, email: true, emailVerified: true },
+    });
+
+    if (!user || user.emailVerified !== null) {
+      return {
+        success: true,
+        message: genericSuccessMessage,
+      };
+    }
+
+    const verificationToken = await issueEmailVerificationToken(
+      prisma as unknown as VerificationPrismaLike,
+      user.id,
+      EMAIL_VERIFICATION_TOKEN_TTL_MS,
     );
+
+    const verifyUrl = `${getAppBaseUrl()}/api/auth/verify-email?token=${encodeURIComponent(verificationToken.rawToken)}`;
+    await authEmailService.sendVerificationEmail({
+      to: user.email,
+      name: user.name,
+      verifyUrl,
+      expiresInMinutes: Math.round(EMAIL_VERIFICATION_TOKEN_TTL_MS / 60_000),
+    });
+
+    return {
+      success: true,
+      message: genericSuccessMessage,
+    };
+  } catch (error) {
+    console.error("[auth-verify-resend] Resend verification failed:", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     return {
       success: false,
       message: "Unable to process your request right now. Please try again later.",
@@ -386,10 +512,9 @@ export async function resetPasswordAction(
         "Your password has been updated and existing sessions have been signed out. Please log in with your new password.",
     };
   } catch (error) {
-    console.error(
-      "[auth-reset] Password reset failed:",
-      error instanceof Error ? error.message : "unknown_error",
-    );
+    console.error("[auth-reset] Password reset failed:", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
     return {
       success: false,
       message: "Unable to reset your password right now. Please try again later.",

@@ -27,7 +27,8 @@ function getPrismaClient(): PrismaClient {
     "courseModule" in existing &&
     "lesson" in existing &&
     "enrollment" in existing &&
-    "lessonCompletion" in existing
+    "lessonCompletion" in existing &&
+    "emailVerificationToken" in existing
   ) {
     return existing;
   }

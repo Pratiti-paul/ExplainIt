@@ -58,14 +58,18 @@ export function SignupForm() {
         return;
       }
 
-      // Clear sensitive form state and redirect explicitly to login (no auto sign-in).
+      // Clear sensitive form state and guide user to verify email (no auto sign-in).
       setPassword("");
       setConfirmPassword("");
       setName("");
       setUsername("");
       setEmail("");
       setAcceptTerms(false);
-      router.replace("/login?registered=1");
+      router.replace(
+        result.status === "verification_email_failed"
+          ? "/verify-email?sent=1&email_failed=1"
+          : "/verify-email?sent=1",
+      );
     } catch {
       setFormError("Unable to create your account right now. Please try again.");
       setSubmitting(false);

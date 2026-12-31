@@ -69,6 +69,27 @@ export const RATE_LIMIT_POLICIES = {
     windowMs: 15 * 60_000,
     identifierType: "ip",
   },
+  resendVerificationPerIp: {
+    prefix: "explainit:rl:verify-resend:ip",
+    limit: 10,
+    window: "15 m",
+    windowMs: 15 * 60_000,
+    identifierType: "ip",
+  },
+  resendVerificationPerEmail: {
+    prefix: "explainit:rl:verify-resend:email",
+    limit: 3,
+    window: "15 m",
+    windowMs: 15 * 60_000,
+    identifierType: "email",
+  },
+  verifyEmailPerIp: {
+    prefix: "explainit:rl:verify-email:ip",
+    limit: 20,
+    window: "15 m",
+    windowMs: 15 * 60_000,
+    identifierType: "ip",
+  },
 } as const;
 
 export type RateLimitPolicyName = keyof typeof RATE_LIMIT_POLICIES;

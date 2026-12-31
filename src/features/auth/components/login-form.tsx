@@ -13,12 +13,14 @@ import { PasswordField } from "./password-field";
 export interface LoginFormProps {
   callbackUrl?: string;
   registered?: boolean;
+  verified?: boolean;
   resetSuccess?: boolean;
 }
 
 export function LoginForm({
   callbackUrl,
   registered = false,
+  verified = false,
   resetSuccess = false,
 }: LoginFormProps) {
   const router = useRouter();
@@ -29,6 +31,7 @@ export function LoginForm({
     Record<string, string[] | undefined>
   >({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const safeDestination = getSafeCallbackUrl(callbackUrl, "/dashboard");
@@ -37,6 +40,7 @@ export function LoginForm({
     event.preventDefault();
     if (submitting) return;
     setFormError(null);
+    setNeedsVerification(false);
     setFieldErrors({});
 
     const parsed = loginSchema.safeParse({ email, password, rememberMe });
@@ -58,7 +62,12 @@ export function LoginForm({
       });
 
       if (result?.error) {
-        if (result.error === "RATE_LIMITED") {
+        if (result.error === "EMAIL_NOT_VERIFIED") {
+          setNeedsVerification(true);
+          setFormError(
+            "Please verify your email address before logging in. You can request a new verification link below.",
+          );
+        } else if (result.error === "RATE_LIMITED") {
           setFormError(
             "Too many sign-in attempts. Please wait a few minutes and try again.",
           );
@@ -84,10 +93,17 @@ export function LoginForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      {verified ? (
+        <FormBanner
+          tone="success"
+          message="Your email has been verified. Please sign in to continue."
+        />
+      ) : null}
+
       {registered ? (
         <FormBanner
           tone="success"
-          message="Your account has been created successfully. Please sign in to continue."
+          message="Your account has been created successfully. Please verify your email and sign in to continue."
         />
       ) : null}
 
@@ -99,6 +115,18 @@ export function LoginForm({
       ) : null}
 
       {formError ? <FormBanner tone="error" message={formError} /> : null}
+
+      {needsVerification ? (
+        <p className="text-center text-body-sm text-ink-muted">
+          Need a fresh link?{" "}
+          <Link
+            href="/verify-email"
+            className="font-medium text-primary underline decoration-tertiary underline-offset-4 hover:text-secondary"
+          >
+            Resend verification email
+          </Link>
+        </p>
+      ) : null}
 
       <Input
         label="Email address"

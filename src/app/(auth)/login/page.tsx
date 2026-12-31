@@ -15,6 +15,7 @@ export default async function LoginPage({
   searchParams: Promise<{
     callbackUrl?: string;
     registered?: string;
+    verified?: string;
     reset?: string;
   }>;
 }) {
@@ -44,6 +45,7 @@ export default async function LoginPage({
       <LoginForm
         callbackUrl={params.callbackUrl}
         registered={params.registered === "1"}
+        verified={params.verified === "1"}
         resetSuccess={params.reset === "1"}
       />
     </AuthShell>

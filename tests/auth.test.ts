@@ -24,7 +24,7 @@ import {
   resetPasswordSchema,
   signupSchema,
 } from "../src/lib/auth/validation.ts";
-import { authEmailService, isSmtpConfigured } from "../src/lib/auth/email.ts";
+import { authEmailService, isEmailConfigured } from "../src/lib/auth/email.ts";
 
 describe("auth validation schemas", () => {
   it("accepts and normalizes valid signup input", () => {
@@ -228,20 +228,16 @@ describe("safe redirect sanitization", () => {
   });
 });
 
-describe("SMTP email delivery service", () => {
-  it("reports smtp_not_configured instead of pretending delivery succeeded", async () => {
-    const prevHost = process.env.SMTP_HOST;
-    const prevUser = process.env.SMTP_USER;
-    const prevPass = process.env.SMTP_PASSWORD;
-    const prevFrom = process.env.SMTP_FROM;
+describe("Resend email delivery service", () => {
+  it("reports email_not_configured instead of pretending delivery succeeded", async () => {
+    const prevKey = process.env.RESEND_API_KEY;
+    const prevFrom = process.env.EMAIL_FROM;
 
-    delete process.env.SMTP_HOST;
-    delete process.env.SMTP_USER;
-    delete process.env.SMTP_PASSWORD;
-    delete process.env.SMTP_FROM;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
 
     try {
-      assert.equal(isSmtpConfigured(), false);
+      assert.equal(isEmailConfigured(), false);
       const result = await authEmailService.sendPasswordResetEmail({
         to: "learner@example.com",
         name: "Learner",
@@ -250,13 +246,11 @@ describe("SMTP email delivery service", () => {
       });
       assert.deepEqual(result, {
         delivered: false,
-        reason: "smtp_not_configured",
+        reason: "email_not_configured",
       });
     } finally {
-      if (prevHost !== undefined) process.env.SMTP_HOST = prevHost;
-      if (prevUser !== undefined) process.env.SMTP_USER = prevUser;
-      if (prevPass !== undefined) process.env.SMTP_PASSWORD = prevPass;
-      if (prevFrom !== undefined) process.env.SMTP_FROM = prevFrom;
+      if (prevKey !== undefined) process.env.RESEND_API_KEY = prevKey;
+      if (prevFrom !== undefined) process.env.EMAIL_FROM = prevFrom;
     }
   });
 });

@@ -93,6 +93,7 @@ export const authOptions: NextAuthOptions = {
             username: true,
             email: true,
             image: true,
+            emailVerified: true,
             passwordHash: true,
             sessionVersion: true,
           },
@@ -109,6 +110,12 @@ export const authOptions: NextAuthOptions = {
         );
         if (!isValidPassword) {
           return null;
+        }
+
+        // Enforce email verification only after validating credentials so
+        // attackers cannot probe account verification status without a password.
+        if (!user.emailVerified) {
+          throw new Error("EMAIL_NOT_VERIFIED");
         }
 
         return {
